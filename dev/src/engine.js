@@ -170,14 +170,17 @@ const E = (() => {
     // An even beat: when a tab cannot be drawn inside one screen refresh, a new picture every second (or third) refresh,
     // each held the same length, looks far smoother than as many as possible at uneven gaps (the judder he saw on his
     // laptop: 16, 33 and 50 ms pictures mixed together). vs is the screen's refresh, div how many refreshes a picture is held.
-    let vs = 1000 / 60, div = 1, lastRaf = 0, lastShown = 0, seen = 0, miss = 0, drawEma = 0, wasPlaying = false, lastUp = 0, lastDown = -1e9, hold = 1500, shownN = 0, warm = 0, lateRun = 0; const beatOf = {};
+    let vs = 1000 / 60, div = 1, lastRaf = 0, lastShown = 0, seen = 0, miss = 0, drawEma = 0, wasPlaying = false, lastUp = 0, lastDown = -1e9, hold = 1500, shownN = 0, warm = 0, lateRun = 0, qRun = 0, qHold = 0, qWait = 4000, qUpAt = -1e9, qLateAt = -1e9; const beatOf = {}, qLim = [1e9, 1e9, 1e9, 1e9, 1e9];
+    // (for a tab that puts an even beat before sharpness, below) the smallest the playing preview may go at a beat, and what a drawing time would be at another size (seven tenths of it goes with the pixels)
+    const qFloor = d => d === 1 ? Math.min(1, 1 / Math.min(window.devicePixelRatio || 1, 1.5)) : 0.5, atSize = (ms, k) => ms * (0.3 + 0.7 * k * k);
+    let ladder = null, ladderFor = 0; const LADDER = () => { const dp = window.devicePixelRatio || 1; if (!ladder || ladderFor !== dp) { ladderFor = dp; ladder = []; for (let d = 1; d <= 4; d++) [1, 0.85, 0.7, 0.55, 0.5].forEach(q => { const qq = Math.max(q, qFloor(d)); if (!ladder.some(x => x[0] === d && x[1] === qq)) ladder.push([d, qq]); }); } return ladder; };
     function frame(now) {
       const rg = now - lastRaf; lastRaf = now; if (rg > 5 && rg < 22) vs = vs * 0.9 + rg * 0.1;
       if (playing && !scrubbing && div > 1 && now - lastShown < (div - 0.5) * vs) { requestAnimationFrame(frame); return; }   // hold this picture until its time is up
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
       const st = getState(); if (!st || frozen) { nap(250); return; }
       const { mod, cfg, look } = st, { W, H } = dims(look.format);
-      if (mod.id !== lastMod) { lastMod = mod.id; recent.length = 0; div = beatOf[mod.id] || 1; seen = miss = 0; drawEma = 0; hold = 1500; lateRun = 0; }   // and its beat is remembered for when he comes back to it   // each tab's drawing time is its own
+      if (mod.id !== lastMod) { lastMod = mod.id; recent.length = 0; div = beatOf[mod.id] || 1; seen = miss = 0; drawEma = 0; hold = 1500; lateRun = 0; qRun = 0; qHold = 0; qWait = 4000; qLim.fill(1e9); }   // and its beat is remembered for when he comes back to it   // each tab's drawing time is its own
       dur = mod.duration(cfg, look);
       if (park === 1) { park = 2; try { t = mod.park ? cl(mod.park(cfg, look), 0, dur) : dur; } catch (e) { t = dur; } }   // resting on the finished picture (see toEnd)
       if (playing && !scrubbing) { t += dt; if (loop) { if (t > loop[1] || t < loop[0] - 0.05) t = loop[0]; } else if (t >= dur) { t = dur; playing = false; } }
@@ -211,9 +214,28 @@ const E = (() => {
       // half a minute), so a tab on the edge settles on the beat it can keep and a clip with one heavy stretch goes back
       // to full rate after it.
       if (playing && !scrubbing && wasPlaying) { const gap = now - lastShown, cost = (drawEma = drawEma ? drawEma * 0.85 + ms * 0.15 : ms) + 3; if (++warm > 10) { seen++; if (gap > (div + 0.5) * vs) miss++; }
-        if (seen >= 12) { const late = div === 1 ? miss >= 3 : miss >= 6 && cost > div * vs * 0.9; lateRun = late ? lateRun + 1 : 0;
-          if (lateRun >= 2 && div < 4) { div++; lateRun = 0; hold = now - lastDown < 6000 ? Math.min(30000, hold * 2) : 1500; lastUp = now; beatOf[mod.id] = div; }
-          else if (div > 1 && !late && cost < (div - 1) * vs * 0.85 && now - lastUp > hold) { div--; lastDown = now; beatOf[mod.id] = div; }
+        if (seen >= 12) { const late = div === 1 ? miss >= 3 : miss >= 6 && cost > div * vs * 0.9;
+          /* A tab that asks for it (evenFirst: the Studio, where nearly every millisecond is painting and goes with the
+             picture's size) gives up a little sharpness before it gives up the beat. Its states, best first: sixty pictures
+             a second at full size, at 0.85, at the smallest sixty may go (one preview pixel a screen pixel); then thirty at
+             full size, 0.85, 0.7, 0.55, half; then twenty, fifteen. When pictures come late one time in four for two
+             checks running (or three in four in one) and the drawing is a fair share of the time there is, it moves to the
+             first state further down that the drawing time says will fit (one move, not a step at a time: a slow machine
+             would spend seconds getting there), as far as thirty a second at half size; below thirty it follows the rule
+             for every tab. The drawing time at which a beat failed is remembered a while (qLim) so it is not put straight
+             back to where it failed. */
+          const even = !!mod.evenFirst && mode === 'normal' && !cf, lateQ = even && miss >= 3 && drawEma > 0.4 * div * vs; qRun = lateQ ? qRun + 1 : 0; let to = null;
+          if (lateQ && (qRun >= 2 || miss >= 9)) { const L = LADDER(), at = L.findIndex(x => x[0] === div && x[1] <= quality + 0.02), from = at >= 0 ? at : L.map(x => x[0]).lastIndexOf(div),
+              rest = L.slice(from + 1).filter(x => x[0] === div || (div === 1 && x[0] === 2 && x[1] <= quality + 0.02));   // a smaller size at this beat, or from sixty to thirty at no bigger a size (it is put back up from there if there is room); below thirty only by the rule for every tab
+            to = rest.find(x => atSize(drawEma, x[1] / quality) + 3 < x[0] * vs * 0.85) || rest[rest.length - 1] || null; }
+          if (to) { qRun = 0; lateRun = 0; qLateAt = now; qLim[div] = Math.min(qLim[div], drawEma); drawEma = atSize(drawEma, to[1] / quality); quality = to[1]; qWait = now - qUpAt < 6000 ? Math.min(30000, qWait * 2) : 4000; qHold = now + qWait;
+            if (to[0] !== div) { div = to[0]; hold = now - lastDown < 6000 ? Math.min(30000, hold * 2) : 1500; lastUp = now; beatOf[mod.id] = div; } }
+          else { lateRun = late ? lateRun + 1 : 0;
+            if (lateRun >= 2 && div < 4) { div++; lateRun = 0; qRun = 0; qHold = now + 1000; hold = now - lastDown < 6000 ? Math.min(30000, hold * 2) : 1500; lastUp = now; beatOf[mod.id] = div; }
+            else if (div > 1 && !late && now - lastUp > hold) {
+              if (!even) { if (cost < (div - 1) * vs * 0.85) { div--; lastDown = now; beatOf[mod.id] = div; } }
+              else { const to = LADDER().find(x => x[0] === div - 1 && atSize(drawEma, x[1] / quality) + 3 < x[0] * vs * 0.85 && atSize(drawEma, x[1] / quality) < 0.85 * qLim[x[0]]);   // the quicker beat, at the sharpest size that fits it
+                if (to) { div--; lastDown = now; beatOf[mod.id] = div; drawEma = atSize(drawEma, to[1] / quality); quality = to[1]; qHold = now + 2000; qRun = 0; } } } }
           seen = miss = 0; } }
       else if (!playing) warm = 0;
       wasPlaying = playing && !scrubbing; lastShown = now; shownN++;
@@ -222,7 +244,12 @@ const E = (() => {
          size; back up when the next size up would fit in a little over half (18 ms).
          (It used to drop whenever a picture took over 20 ms and only come back under 8: a tab drawing in 10 to 20 ms that
          had once dipped sat at a soft picture for good, and the heavy pictures drawn while paused pushed it down too.) */
-      if (!cf && playing && !scrubbing && ++count % 30 === 0 && mode === 'normal') { const two = 2 * vs; if (drawEma > 0.72 * two && quality > 0.5) quality = Math.max(0.5, quality - 0.15); else if (quality < 1 && drawEma * Math.pow((quality + 0.1) / quality, 2) < 0.55 * two) quality = Math.min(1, quality + 0.1); }
+      if (!cf && playing && !scrubbing && ++count % 30 === 0 && mode === 'normal') { const two = 2 * vs;
+        if (mod.evenFirst) {   // (see the beat above) back up only when the next size would fit in a little over half the beat, was not what failed, and nothing has been late since
+          if (now - qLateAt > 20000) qLim.fill(1e9);
+          if (div > 1 && drawEma > 0.72 * div * vs && quality > 0.5) { const q2 = Math.max(0.5, quality - 0.15); drawEma = atSize(drawEma, q2 / quality); quality = q2; qHold = now + 2000; }
+          else if (quality < 1 && now > qHold && !qRun && !lateRun) { const q2 = Math.min(1, quality + 0.1), pred = atSize(drawEma, q2 / quality); if (pred < 0.55 * div * vs && pred < 0.85 * qLim[div]) { quality = q2; drawEma = pred; qUpAt = now; } } }
+        else if (drawEma > 0.72 * two && quality > 0.5) quality = Math.max(0.5, quality - 0.15); else if (quality < 1 && drawEma * Math.pow((quality + 0.1) / quality, 2) < 0.55 * two) quality = Math.min(1, quality + 0.1); }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);

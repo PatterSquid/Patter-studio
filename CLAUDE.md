@@ -603,6 +603,105 @@ Everything is a pure function of time and repeats exactly every `loop` seconds, 
   filter), all the light thrown into the room is one pass, and `cfg.vfocus` (auto, you, window, middle) sets where a 9:16
   frame looks (auto: you, else the window when events are on, else the middle).
 
+### The Studio speed programme (29 November 2026; branch `studio-speed`, NOT published until he says "publish")
+
+He asked (29 November): "The background animations. They are excellent, but i want them to be smooth and not to lag the
+preview and the use of the programme un general... Sometimes, it slows my computer down when I see the preview; for exa if
+the plane flies into the buildings. I want this to be complet smooth and not laggy at all. Run a full and comprehensive
+programme to improve all of this with full creative and technical permissions from top to bottom". Read as: the Studio
+(room, weather, decorations, outside events, his character sitting in it) must play evenly in the preview and leave the
+rest of the app quick, and the picture stays what it is. He was sent a before and after clip with the numbers. If he
+comes back on one thing (a soft picture, a step in something that moves, a hitch at one event), change that part and
+keep the rest.
+* **What was wrong** (playing preview at 1100 by 619, the size on his laptop; software drawing here, so compare builds).
+  With his character a plain rainy frame was 23 ms and the plane burning in a storm 30 to 47, against the 16.7 a refresh
+  allows. His lighting alone was 11 to 24 ms (up to 28 canvas passes over his picture, two of them the slow kind); the
+  room was resized every frame (2.5 ms); each glow from outside was 2.9 ms; event sprites were shrunk with the best
+  resize every frame; decorations laid a whole room sized picture on and blurred pumpkin faces each frame (Halloween
+  32 ms without him). The first time an event's parts were needed they were made mid play: hitches of 25 to 90 ms at the
+  plane's hit and the collapse. The player then dropped the preview's sharpness to keep up (down to half size), and the
+  Smooth preview judged the Studio by its heavier paused frames and could start helpers, each with a copy of his puppet.
+* **The rules of the programme.** Exports are what they were (see below for the three small things that are not, all on
+  purpose). The playing preview is still a pure function of time (`tests/studio_play_pure.js`: played through against
+  jumped to, identical), bar one switch that goes by measured cost (`HIM.half`). Nothing that visibly moves is held:
+  only what cannot be seen to change in a twelfth of a second. A paused picture is the full, exact one.
+* **Flags** (`drawAt`): `v.fast` is the preview (his lighting in one pass, paused too); `v.moving` is the preview while
+  it plays or the scrubber is dragged (`look.scrub`, new, from `E.Player`): only then are things kept, held or drawn the
+  quick way; `look.thumb` (the Video timeline's filmstrip) and `look.dry` (getting ready ahead) keep nothing.
+* **His lighting in one pass** (`litPass`, `bandClip`, `bufR`). One read of his picture, one loop over his pixels (a
+  32 bit view), one write. Pixels he fully covers away from his edge go through lookup tables (the grade and the colours
+  laid over him as one scale and shift a colour; a light washing across him as a table of 1024 steps along the way it
+  fades, two washes at most); pixels on his edge do the canvas's own steps in its own order, multiplied by coverage.
+  `far()` copies what the canvas does at the border of a moved picture. The wall shadow's silhouette is still made by
+  the canvas (cheaper than per pixel). `tests/studio_lit_same.js` holds it to the canvas tools' picture (within 5 levels
+  on nearly see through fringe pixels, otherwise the same). Exports keep the canvas tools, with the rims now cut by
+  `destination-out` then `source-atop` (the same picture within a level, a third quicker).
+* **Do not use `destination-in` with a picture or `source-in` with a fill on a big processor canvas**: 12.5 and 9.7 ms
+  each at 1888 by 1100, 1.4 and 1.1 at the size he is lit at. They were most of his lighting. Likewise `ctx.filter`
+  blurs every frame (the pumpkin glow was 18 ms) and `imageSmoothingQuality 'high'` on things drawn every frame
+  (2 to 3 times `'low'`).
+* **The still part** (`QH` 12, `stillAt`, `stillPart`, `stillFor`, `BOT`, `sigOf`). While it plays, the camera's drift is
+  held for a twelfth of a second at a time (a fortieth of a pixel a step: nobody can see it) and everything that does not
+  change inside that step is painted once into a kept picture the size of the preview and laid down with a plain copy
+  (0.3 ms against 2.5 for the resized room): the room, snow lying, plants, the sign, the lamps, the decorations' steady
+  light; and over the window the wet glass (mist and every bead that sits still through the step) and the decorations'
+  kept lights. The next step's picture is painted ahead a part a frame (four parts), each part made to paint at once
+  (`getImageData` of one pixel: **a canvas only paints when it is read, so a kept picture built ahead and not read lands
+  its whole cost on the frame that first uses it**). Used only with a level frame up to 2.6 million pixels.
+* **Never held**: the clouds (they cross the window in about 20 s: a twelfth of a second is nearly two pixels, seen as
+  steps; they are drawn live into a buffer half the size, cut to the sky's height while playing only), rain and snow
+  falling, runners on the glass, every outside event, lightning, him.
+* **Lights from outside as pictures** (`LMAP`, `lightMap`, `LM_E`): a glow thrown into the room through the window is
+  made once a colour and step and laid on with `'screen'` at its strength, one a colour; past three at once the faintest
+  join the strongest.
+* **Him thirty times a second when his part is heavy** (`HIM`, `himPlan`): when drawing and lighting him measures over
+  5 ms (on at 5, off under 3.3) the playing preview makes his picture afresh thirty times a second and lays the kept one
+  on for the frame between, while everything round him still runs at sixty. A video avatar (thirty a second anyway) is
+  always kept for the frame between. The still part's next step is painted in the frames he is not drawn.
+* **Sprites near their size** (`sized` in studio_events.js; `ctx.__px` set by `layer()` while it plays): smoke, flame and
+  dust puffs are drawn from halved copies made once, with the quick resize. `drawPlants` takes wider strips when the
+  preview is small. The snow on the sill is a kept sprite while it plays (`sillSnowKept`).
+* **Decorations** (studio_decor.js): the still parts are laid on by the boxes that have anything in them (`boxesOf`: the
+  same picture, 3 ms less), the pumpkin faces' glow is made once (`faceBlur`), and `lightPass` is in two parts (1 the
+  bulbs, glints, candles and faces, kept for a step; 2 the sparks and the spider, live).
+* **Getting ready ahead** (`WARM`, `warmNote`, `warmRun`): while the preview rests (nothing drawn for a quarter second)
+  each outside event on the timeline is drawn at 16 moments and its end, without him, into a scratch canvas in idle
+  moments (`look.dry`), so the block's cut out, smoke, flames and rubble are made before he presses Play. First run
+  through after a rest: the plane's worst frame 76 to 88 ms before, 18 after; demolition 88 to 17; bonfire 81 to 20.
+* **The player** (engine.js): a paused picture is always at full sharpness; only playing frames count towards the rule
+  that gives sharpness up, which now drops a notch when the drawing takes over 24 ms (0.72 of two refreshes) and comes
+  back when it would fit in 18 at the next size up (it dropped over 20 and came back only under 8, counting the heavier
+  paused frames, so the Studio sat at half size for good). Tuned against the other tabs with `tests/pacing.py` (a first
+  try at 0.85 made Story less even). **The Smooth preview** (`SP.start` in app.js) judges a tab marked `liveFirst` (the
+  Studio) by how it plays (`player.beat >= 3`), not by its paused frames: no helpers were started in any run.
+* **Exports**: `tests/studio_same.py` against the published build: every weather, state of the flats, the squid, telly
+  and spell are the same to the pixel. What differs, on purpose: the window's light on the floor (`floorLight` shrinks
+  with the best resize now: its edge was stepped and lumpy, worst 27 levels where lightning or a glow falls on the
+  floor), 1 to 2 levels on his rims, a few levels on the pumpkin glow. Export frames got quicker, not slower (his
+  character at 1080p here 149 to 115 ms a frame).
+* **Numbers** (ms a frame, playing preview, here; before to after). No character: dry 5.5 to 1.8, rain 7.6 to 3.6,
+  the plane 13.0 to 5.7, many things at once 17.4 to 7.2, Halloween 31.7 to 6.2, Christmas 16.5 to 7.2. His character:
+  rain 22.8 to 10.0, the plane in a storm 29.6 to 12.0 (one frame in ten over 43 to 17, worst 80 to 29), many at once
+  40.7 to 15.0. A [ME] part in the Video tab with the plane in a storm: 50.8 to 17.4. In the real app with his
+  character at his laptop's preview size (screen scale 1.5): the plane in a storm played at 30 a second both before
+  and after, but before with three stutters (67 to 100 ms) and the preview dropped to a quarter of its pixels
+  (530 by 297), after with none at full size (1061 by 594); at a smaller window (scale 1) rain went from 33 to 58
+  pictures a second. His laptop paints quicker than this sandbox, so expect better there: ask him for the Speed check
+  in the Studio if he still finds it slow.
+* **Tools** (`dev/tests/`): `studio_bench.py OUT.json [width] [preview|export] [cases]` (frame times case by case, first
+  run and second; `CHAR=1`, `REST=7`, `PORT`), `studio_parts.py CASE [t]` (the Studio's own marks, `Studio._dbg.on`:
+  where a frame goes, part by part; `SERIES=1`), `studio_opcost.py CASE [t]` (every painting call timed and charged to
+  its callers), `studio_play.py OUT.json [scale] [slowdown] [cases]` (the real app at 60 refreshes a second: pictures a
+  second, the beat, stutters and when, helpers started, the preview's size at the end), `studio_prof.py CASE` (a
+  processor profile of the real app playing), `studio_look.py OUT.png CASE [t]` (playing beside exact with the
+  difference times 8), `studio_same.py [portA portB]` (exports of two builds), `studio_lit_same.js` and
+  `studio_play_pure.js` (runjs), `studio_pace_clip.py OUT.mp4 [case]` (the before and after clip he was sent: each
+  build's pictures held as long, and drawn as small, as they really were). The old build is served from a worktree of
+  `main` on 8766 with links to `tmp_puppet.puppet`, `tmp_avpng`, `tmp_fonts` in its `dev/`.
+* **Not done** (next if he wants more): a kept sprite a bead on the glass (the wet glass part is 2.3 ms a step), his
+  layers graded once instead of each frame, the room's own textures made before the Studio tab is first opened, the
+  puppet's layers that do not move kept between frames.
+
 ## The Character (the Animator tab: dev/src/puppet.js, lipsync.js, character.js)
 
 His Character Animator puppet animated without Adobe. **His artwork never goes in the repo unlocked** (see His artwork, sent privately): he loads his .puppet (a zip

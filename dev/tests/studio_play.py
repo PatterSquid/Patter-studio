@@ -9,6 +9,7 @@ gap), on a screen at scale 2 with the processor slowed, the stand in for his lap
 
   CHAR=1     his character sits in the room (needs dev/tmp_puppet.puppet)
   REST=5     seconds the preview rests before Play (when the Studio gets ready ahead); REST=0 presses Play at once
+  PATTERN=1  also prints how many refreshes each picture was held, a line a second (22222 is an even thirty a second)
   PORT=8766  another build (the published one, from a worktree)
   cases: rain storm snow plane plane+storm many squid christmas standrew
 """
@@ -25,7 +26,7 @@ CASES = {'rain': ({'weather': 'rain'}, 8), 'storm': ({'weather': 'storm'}, 8), '
 VSYNC = """(()=>{ const P=1000/60, t0=performance.now(), slot=now=>Math.floor((now-t0+2)/P); let q=[], timer=0, id=0, lastK=-1;
   const pump=()=>{ timer=0; const now=performance.now(); let k=slot(now); if(k<=lastK){ timer=setTimeout(pump, Math.max(0,(lastK+1)*P+t0-now)); return; } lastK=k; const b=k*P+t0, run=q; q=[]; window.__frameT=b; run.forEach(([i,f])=>{ try{ f(b); }catch(e){ console.error(e); } }); };
   window.requestAnimationFrame=f=>{ const i=++id; q.push([i,f]); if(!timer){ const now=performance.now(), next=(Math.max(slot(now),lastK)+1)*P+t0; timer=setTimeout(pump, Math.max(0,next-now)); } return i; }; window.cancelAnimationFrame=i=>{ q=q.filter(x=>x[0]!==i); }; })()"""
-COUNT = """(()=>{ const c=CanvasRenderingContext2D.prototype.clearRect; window.__draws=[]; window.__work=[]; CanvasRenderingContext2D.prototype.clearRect=function(){ if(this.canvas&&this.canvas.id==='prev'&&window.__rec){ const el=document.querySelector('#time b'); window.__draws.push([window.__frameT||performance.now(), el?el.textContent:'', performance.now()]); } return c.apply(this,arguments); };
+COUNT = """(()=>{ const c=CanvasRenderingContext2D.prototype.clearRect; window.__draws=[]; window.__work=[]; CanvasRenderingContext2D.prototype.clearRect=function(){ if(this.canvas&&this.canvas.id==='prev'&&window.__rec){ const el=document.querySelector('#time b'); window.__draws.push([window.__frameT||performance.now(), el?el.textContent:'', performance.now(), this.canvas.width]); } return c.apply(this,arguments); };
   const W=window.Worker; window.Worker=function(...a){ window.__work.push(performance.now()); return new W(...a); }; window.Worker.prototype=W.prototype; })()"""
 async def main():
     res = {}
@@ -58,7 +59,12 @@ async def main():
             for h in held: kinds[h] = kinds.get(h, 0) + 1
             beat = max(kinds, key=kinds.get); n = len(iv); mean = sum(x[0] for x in iv) / n
             stut = [(x[1], round(x[0])) for x, h in zip(iv, held) if h >= beat + 2 or x[0] > 60]
-            r = {'pictures a second': round(1000 / mean, 1), 'beat': beat, 'held the same length in 100': round(100 * kinds[beat] / n), 'held': dict(sorted(kinds.items())), 'longest gap ms': round(max(x[0] for x in iv)), 'stutters': len(stut), 'at': stut[:8], 'helpers started': d['w'], 'preview ended at': d['px']}
+            sizes = []
+            for x in dr:
+                if not sizes or sizes[-1][1] != x[3]: sizes.append((x[1], x[3]))
+            if os.environ.get('PATTERN') == '1':   # how many refreshes each picture was held, a line a second
+                for sec in range(int(secs) + 1): print('   ', f'{sec:2d}', ''.join(str(min(9, h)) for h, a in zip(held, dr) if sec * 1000 <= a[0] - dr[0][0] < (sec + 1) * 1000))
+            r = {'pictures a second': round(1000 / mean, 1), 'beat': beat, 'held the same length in 100': round(100 * kinds[beat] / n), 'held': dict(sorted(kinds.items())), 'longest gap ms': round(max(x[0] for x in iv)), 'stutters': len(stut), 'at': stut[:8], 'helpers started': d['w'], 'preview ended at': d['px'], 'preview widths (from when)': sizes[:12]}
             res[name] = r; print(f"{name:12s}", json.dumps(r), flush=True)
         print('errors', errs[:5]); await b.close()
     json.dump(res, open(OUT, 'w'), indent=1)
