@@ -171,7 +171,7 @@ const Studio = (() => {
     if (!R.sky) return; const w = Math.max(2, Math.round(R.w * k)), h = Math.max(2, Math.round(R.h * k));
     // only as far down as there is any sky (below the lowest point of the skyline the clouds are cut away anyway)
     if (R.skyH == null) { let m = 0; const ln = R.sky.line; if (ln) for (let i = 0; i < ln.length; i++) if (ln[i] > m) m = ln[i]; R.skyH = ln ? cl((m + 12) / Math.max(1, Math.round(R.h)), 0.05, 1) : 1; }
-    const hc = v && v.moving ? Math.max(2, Math.min(h, Math.ceil(h * R.skyH))) : h; let c = cloudBuf.c;   // (playing only: cut short, the resize's arithmetic lands a hair differently on a row now and then, one level in a few pixels, and an export should be to the pixel what it was) if (!c || c.width !== w || c.height !== hc) c = cloudBuf.c = mk(w, hc); const g = c.getContext('2d');
+    const hc = v && v.moving ? Math.max(2, Math.min(h, Math.ceil(h * R.skyH))) : h; let c = cloudBuf.c;   /* (playing only: cut short, the resize's arithmetic lands a hair differently on a row now and then, one level in a few pixels, and an export should be to the pixel what it was) */ if (!c || c.width !== w || c.height !== hc) c = cloudBuf.c = mk(w, hc); const g = c.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, hc);
     const layer = (tex, tw, th, y, tiles, a) => { const off = (tl / L) * tw * tiles; g.globalAlpha = a; for (let x = -tw + (off % tw); x < w; x += tw) g.drawImage(tex, x, y, tw, th); };
     layer(cloudTex(7, true), w * 1.4, h * 0.75, h * 0.02, 1, 0.42);
