@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.26.1",
+  "version": "2026.11.29.1",
   "file": "app/patter-studio.html",
-  "notes": "Animator: drop a recording in and he performs it by himself. It listens, writes the words, lines every word up and plans the whole performance (press Get exact lip sync once if the Voice card shows it). A mouth that follows what the eye can see, with no lips shut on clear speech. Eyelids, chin and features that move with his head, real blinks, breathing where the recording breathes, and a body that carries the head. The same recording is always performed the same way, and exports draw him the same in every frame. Hands: one drawing turns through into the next with a smear and no jump, a raised hand beats on the words he leans on and is never frozen, the resting hand is alive, and now and then the right hand or both hands carry a thought."
+  "notes": "The Studio preview plays smoothly: your character is lit in one pass, the still parts of the room are kept between frames, outside events are made ready before you press Play, and when the computer cannot keep up the playing preview goes a little softer before it goes choppy. Exports are the same picture and a little quicker."
 }

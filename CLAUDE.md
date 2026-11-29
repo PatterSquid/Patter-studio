@@ -603,16 +603,18 @@ Everything is a pure function of time and repeats exactly every `loop` seconds, 
   filter), all the light thrown into the room is one pass, and `cfg.vfocus` (auto, you, window, middle) sets where a 9:16
   frame looks (auto: you, else the window when events are on, else the middle).
 
-### The Studio speed programme (29 November 2026; branch `studio-speed`, NOT published until he says "publish")
+### The Studio speed programme (29 November 2026, published as 2026.11.29.1; branch `studio-speed`)
 
 He asked (29 November): "The background animations. They are excellent, but i want them to be smooth and not to lag the
 preview and the use of the programme un general... Sometimes, it slows my computer down when I see the preview; for exa if
 the plane flies into the buildings. I want this to be complet smooth and not laggy at all. Run a full and comprehensive
 programme to improve all of this with full creative and technical permissions from top to bottom". Read as: the Studio
 (room, weather, decorations, outside events, his character sitting in it) must play evenly in the preview and leave the
-rest of the app quick, and the picture stays what it is. He was sent a before and after clip with the numbers. If he
-comes back on one thing (a soft picture, a step in something that moves, a hitch at one event), change that part and
-keep the rest.
+rest of the app quick, and the picture stays what it is. He was sent a before and after clip with the numbers
+(the plane into the flats in a storm with his character, each build's preview replayed as it really played) and said
+"Publish" the same morning. He has not yet said what he thinks of it in use, and it was measured only here, not on his
+laptop: if he comes back on one thing (a soft picture, a step in something that moves, a hitch at one event, still not
+sixty a second), ask for the Speed check from the Studio tab, change that part and keep the rest.
 * **What was wrong** (playing preview at 1100 by 619, the size on his laptop; software drawing here, so compare builds).
   With his character a plain rainy frame was 23 ms and the plane burning in a storm 30 to 47, against the 16.7 a refresh
   allows. His lighting alone was 11 to 24 ms (up to 28 canvas passes over his picture, two of them the slow kind); the
