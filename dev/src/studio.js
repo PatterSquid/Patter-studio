@@ -169,9 +169,9 @@ const Studio = (() => {
     // at the size the window shows on screen (soft clouds need no more), never above half the picture's own size
     const k = Math.min(0.5, Math.max(0.1, ((v && (v.px || v.s)) || 0.5) * (v && v.moving ? 0.5 : 0.75)));   // (playing: two thirds of that; they are soft shapes, and they are painted every frame)
     if (!R.sky) return; const w = Math.max(2, Math.round(R.w * k)), h = Math.max(2, Math.round(R.h * k));
-    // only as far down as there is any sky (below the lowest point of the skyline the clouds are cut away anyway): the same picture for about half the painting
-    if (R.skyH == null) { let m = 0; const ln = R.sky.line; if (ln) for (let i = 0; i < ln.length; i++) if (ln[i] > m) m = ln[i]; R.skyH = ln ? cl((m + 3) / Math.max(1, Math.round(R.h)), 0.05, 1) : 1; }
-    const hc = Math.max(2, Math.min(h, Math.ceil(h * R.skyH))); let c = cloudBuf.c; if (!c || c.width !== w || c.height !== hc) c = cloudBuf.c = mk(w, hc); const g = c.getContext('2d');
+    // only as far down as there is any sky (below the lowest point of the skyline the clouds are cut away anyway)
+    if (R.skyH == null) { let m = 0; const ln = R.sky.line; if (ln) for (let i = 0; i < ln.length; i++) if (ln[i] > m) m = ln[i]; R.skyH = ln ? cl((m + 12) / Math.max(1, Math.round(R.h)), 0.05, 1) : 1; }
+    const hc = v && v.moving ? Math.max(2, Math.min(h, Math.ceil(h * R.skyH))) : h; let c = cloudBuf.c;   // (playing only: cut short, the resize's arithmetic lands a hair differently on a row now and then, one level in a few pixels, and an export should be to the pixel what it was) if (!c || c.width !== w || c.height !== hc) c = cloudBuf.c = mk(w, hc); const g = c.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, hc);
     const layer = (tex, tw, th, y, tiles, a) => { const off = (tl / L) * tw * tiles; g.globalAlpha = a; for (let x = -tw + (off % tw); x < w; x += tw) g.drawImage(tex, x, y, tw, th); };
     layer(cloudTex(7, true), w * 1.4, h * 0.75, h * 0.02, 1, 0.42);
@@ -592,7 +592,7 @@ const Studio = (() => {
     const cx = (Q[0][0] + Q[1][0]) / 2, sk = (cx - v.iw * 0.5) * 0.85, fy = v.ih * 0.84, poly = [[Q[3][0] - sk * 0.15, fy], [Q[2][0] - sk * 0.15, fy], [Q[2][0] - sk * 1.05, v.ih * 1.04], [Q[3][0] - sk * 1.05, v.ih * 1.04]];
     g.scale(k, k); const gr = g.createLinearGradient(0, fy, 0, v.ih); gr.addColorStop(0, 'rgba(185,195,255,0.15)'); gr.addColorStop(0.35, 'rgba(185,195,255,0.6)'); gr.addColorStop(1, 'rgba(185,195,255,0.35)'); g.fillStyle = gr; pathOf(g, poly); g.fill();
     // Soften it by shrinking and growing it again
-    const s2 = mk(c.width / 3, c.height / 3); s2.getContext('2d').drawImage(c, 0, 0, s2.width, s2.height); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(s2, 0, 0, c.width, c.height);
+    const s2 = mk(c.width / 3, c.height / 3), g2 = s2.getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(c, 0, 0, s2.width, s2.height); g.setTransform(1, 0, 0, 1, 0, 0);   // (shrunk with the canvas's best resize: the plain one skipped pixels, which left the slanting edges of the light on the floor stepped like a staircase) g.clearRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(s2, 0, 0, c.width, c.height);
     flCache.key = key; flCache.c = c; return c; }
   /* ---------- Your avatar: their own video, keyed or see-through, lit to sit in the room ---------- */
   const avBuf = {};
