@@ -6,13 +6,13 @@ long frame, which is a hitch he would see) and a second run (warm: the steady co
   python3 tests/studio_bench.py OUT.json [width=1100] [preview|export] [case names, comma separated]
 
   CHAR=1   his character sits in the room (needs dev/tmp_puppet.puppet)      PORT=8766  another build
-  FPS=30   how many moments a second are drawn                               FMT=9:16   the tall frame
+  FPS=60   how many moments a second are drawn                               FMT=9:16   the tall frame
 """
 import asyncio, json, os, sys
 from playwright.async_api import async_playwright
 OUT = sys.argv[1]; CW = int(sys.argv[2]) if len(sys.argv) > 2 else 1100; MODE = sys.argv[3] if len(sys.argv) > 3 else 'preview'
 ONLY = [x for x in (sys.argv[4].split(',') if len(sys.argv) > 4 else []) if x]
-PORT = os.environ.get('PORT', '8765'); CHAR = os.environ.get('CHAR') == '1'; FPS = int(os.environ.get('FPS', '30')); FMT = os.environ.get('FMT', '16:9')
+PORT = os.environ.get('PORT', '8765'); CHAR = os.environ.get('CHAR') == '1'; FPS = int(os.environ.get('FPS', '60')); FMT = os.environ.get('FMT', '16:9')
 EVENTS = ['plane', 'demolish', 'squid', 'telly', 'bonfire', 'polis', 'carfire', 'ufo', 'gull', 'summer', 'spell', 'strike']
 CASES = [{'name': 'wx:' + w, 'cfg': {'weather': w}, 't0': 0, 't1': 6} for w in ['dry', 'drizzle', 'rain', 'downpour', 'storm', 'snow']]
 CASES += [{'name': 'ev:' + k, 'cfg': {'weather': 'rain', 'events': [{'id': 'e1', 'k': k, 'start': 0.5, 'dur': 0, 'text': 'PATTER'}]}, 'ev': k} for k in EVENTS]
