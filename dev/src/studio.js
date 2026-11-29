@@ -582,7 +582,8 @@ const Studio = (() => {
     if (fl.e > 0.01 && M.glass) roomLight(ctx, M.glass.map(m => P(m, v)), v, [[150, 165, 240], [110, 125, 200], [80, 90, 160]], [0.3, 0.13, 0.05], fl.e, 0.5 * cl(fl.e, 0, 1.2), null);
     // Whatever is going on outside lights the room too (the avatar carries on regardless)
     if (v.EL && M.glass && v.EL.glow.length) { let e = 0, n = 0; const c = [0, 0, 0]; v.EL.glow.forEach(([rgb, x]) => { if (x <= 0) return; e += x; n++; rgb.forEach((q, i) => { c[i] += q * x; }); });
-      if (e > 0.015) { if (v.maps && n <= 3) { const Q = M.glass.map(m => P(m, v)); v.EL.glow.forEach(([rgb, x]) => { if (x > 0.004) roomLight(ctx, Q, v, [rgb, rgb, rgb], [0.32, 0.14, 0.05], x, cl(0.5 * x, 0, 1), rgb); }); }   /* each colour's own kept picture (lights add up the same either way, to within a level) */
+      if (e > 0.015) { if (v.maps) { const Q = M.glass.map(m => P(m, v)), G = v.EL.glow.filter(g => g[1] > 0).map(g => [g[0], g[1]]).sort((p, q) => q[1] - p[1]); for (let i = 3; i < G.length; i++) G[0][1] += G[i][1];   /* each colour's own kept picture (lights add up the same either way, to within a level); past three at once, the faintest are counted in with the strongest */
+          G.slice(0, 3).forEach(([rgb, x]) => { if (x > 0.004) roomLight(ctx, Q, v, [rgb, rgb, rgb], [0.32, 0.14, 0.05], x, cl(0.5 * x, 0, 1), rgb); }); }
         else windowGlow(ctx, M.glass.map(m => P(m, v)), v, c.map(q => q / e), e); } }
     void S;
   }
