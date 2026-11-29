@@ -7,12 +7,14 @@ long frame, which is a hitch he would see) and a second run (warm: the steady co
 
   CHAR=1   his character sits in the room (needs dev/tmp_puppet.puppet)      PORT=8766  another build
   FPS=60   how many moments a second are drawn                               FMT=9:16   the tall frame
+  REST=6   one paused picture and a rest of that many seconds before the first run through (as when he sets a clip up and
+           then presses Play: the Studio gets ready ahead while it rests)
 """
 import asyncio, json, os, sys
 from playwright.async_api import async_playwright
 OUT = sys.argv[1]; CW = int(sys.argv[2]) if len(sys.argv) > 2 else 1100; MODE = sys.argv[3] if len(sys.argv) > 3 else 'preview'
 ONLY = [x for x in (sys.argv[4].split(',') if len(sys.argv) > 4 else []) if x]
-PORT = os.environ.get('PORT', '8765'); CHAR = os.environ.get('CHAR') == '1'; FPS = int(os.environ.get('FPS', '60')); FMT = os.environ.get('FMT', '16:9')
+PORT = os.environ.get('PORT', '8765'); CHAR = os.environ.get('CHAR') == '1'; FPS = int(os.environ.get('FPS', '60')); FMT = os.environ.get('FMT', '16:9'); REST = float(os.environ.get('REST', '0'))
 EVENTS = ['plane', 'demolish', 'squid', 'telly', 'bonfire', 'polis', 'carfire', 'ufo', 'gull', 'summer', 'spell', 'strike']
 CASES = [{'name': 'wx:' + w, 'cfg': {'weather': w}, 't0': 0, 't1': 6} for w in ['dry', 'drizzle', 'rain', 'downpour', 'storm', 'snow']]
 CASES += [{'name': 'ev:' + k, 'cfg': {'weather': 'rain', 'events': [{'id': 'e1', 'k': k, 'start': 0.5, 'dur': 0, 'text': 'PATTER'}]}, 'ev': k} for k in EVENTS]
@@ -38,6 +40,7 @@ RUN = """async (o) => {
   const look = { format: o.fmt, scheme: 'saltire', preview: o.mode !== 'export', paused: false }, n = Math.round((t1 - t0) * o.fps);
   const pass = () => { const ts = new Float32Array(n); for (let i = 0; i < n; i++) { const t = t0 + i / o.fps, a = performance.now(); __g.setTransform(__k, 0, 0, __k, 0, 0); Studio.draw(__g, t, c, look, __W, __H); __g.getImageData(0, 0, 1, 1); ts[i] = performance.now() - a; } return ts; };
   const st = ts => { const s = Array.from(ts).sort((a, b) => a - b), q = f => +s[Math.min(n - 1, Math.floor(n * f))].toFixed(1); let im = 0; ts.forEach((x, i) => { if (x > ts[im]) im = i; }); return { med: q(0.5), p90: q(0.9), p99: q(0.99), max: +s[n - 1].toFixed(1), at: +(t0 + im / o.fps).toFixed(2), mean: +(s.reduce((a, b) => a + b, 0) / n).toFixed(1) }; };
+  if (o.rest) { __g.setTransform(__k, 0, 0, __k, 0, 0); Studio.draw(__g, t0, c, Object.assign({}, look, { paused: true }), __W, __H); __g.getImageData(0, 0, 1, 1); await new Promise(r => setTimeout(r, o.rest * 1000)); }   // a paused picture, then a rest: the Studio gets ready ahead
   const cold = pass(); await new Promise(r => setTimeout(r, 300)); const warm = pass();
   return { n, t0, t1, cold: st(cold), warm: st(warm), series: Array.from(warm).map(x => +x.toFixed(1)), coldSeries: Array.from(cold).map(x => +x.toFixed(1)) }; }"""
 
@@ -52,7 +55,7 @@ async def main():
             await pg.route('**/raw.githubusercontent.com/**', lambda r: r.abort()); await pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
             await pg.goto('http://127.0.0.1:' + PORT + '/dist/test.html'); await pg.wait_for_timeout(1200)
             size = await pg.evaluate(SETUP, {'char': CHAR, 'cw': CW, 'mode': MODE, 'fmt': FMT})
-            r = await pg.evaluate(RUN, {'cfg': cs['cfg'], 'char': CHAR, 'mode': MODE, 'fmt': FMT, 'fps': FPS, 't0': cs.get('t0', 0), 't1': cs.get('t1', 6), 'ev': cs.get('ev')})
+            r = await pg.evaluate(RUN, {'cfg': cs['cfg'], 'char': CHAR, 'mode': MODE, 'fmt': FMT, 'fps': FPS, 't0': cs.get('t0', 0), 't1': cs.get('t1', 6), 'ev': cs.get('ev'), 'rest': REST})
             res[cs['name']] = r; w, c = r['warm'], r['cold']
             print(f"{cs['name']:16s} {size[0]}x{size[1]}  warm med {w['med']:5.1f} p90 {w['p90']:5.1f} max {w['max']:6.1f} at {w['at']:5.2f}s | cold max {c['max']:6.1f} at {c['at']:5.2f}s" + (('  ERR ' + errs[0][:80]) if errs else ''), flush=True)
             await b.close()

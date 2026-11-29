@@ -217,11 +217,12 @@ const E = (() => {
           seen = miss = 0; } }
       else if (!playing) warm = 0;
       wasPlaying = playing && !scrubbing; lastShown = now; shownN++;
-      /* Sharpness is given up only to hold thirty pictures a second: when the playing pictures take most of two screen
-         refreshes to draw, a notch off the preview's size; back up when the next size up would fit with room to spare.
-         (It used to drop whenever a picture took over 20 ms and only come back under 8: a tab drawing in 12 to 25 ms sat at
-         a soft picture for nothing, and the heavy pictures drawn while paused pushed it down too.) */
-      if (!cf && playing && !scrubbing && ++count % 30 === 0 && mode === 'normal') { const two = 2 * vs; if (drawEma > 0.85 * two && quality > 0.5) quality = Math.max(0.5, quality - 0.15); else if (quality < 1 && drawEma * Math.pow((quality + 0.1) / quality, 2) < 0.62 * two) quality = Math.min(1, quality + 0.1); }
+      /* Sharpness is given up only to hold thirty pictures a second: when the playing pictures take nearly three quarters
+         of two screen refreshes to draw (24 ms at 60 a second: any closer and some arrive late), a notch off the preview's
+         size; back up when the next size up would fit in a little over half (18 ms).
+         (It used to drop whenever a picture took over 20 ms and only come back under 8: a tab drawing in 10 to 20 ms that
+         had once dipped sat at a soft picture for good, and the heavy pictures drawn while paused pushed it down too.) */
+      if (!cf && playing && !scrubbing && ++count % 30 === 0 && mode === 'normal') { const two = 2 * vs; if (drawEma > 0.72 * two && quality > 0.5) quality = Math.max(0.5, quality - 0.15); else if (quality < 1 && drawEma * Math.pow((quality + 0.1) / quality, 2) < 0.55 * two) quality = Math.min(1, quality + 0.1); }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
