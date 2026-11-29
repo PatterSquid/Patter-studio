@@ -224,7 +224,20 @@ const Studio = (() => {
   /* Light from outside thrown into the room through the window: a wide soft glow from the window (one gradient), and the
      window's shape across the floor (only the strip of floor it falls on is painted). Lightning keeps its own blue colours;
      everything else going on outside is mixed into one colour and laid on in one go. */
+  /* While the preview plays a light is kept as a picture (the speed programme): the glow and the window's shape on the
+     floor, in its colour, at the frame's own pixels, laid on with one copy at the strength wanted (0.7 ms; painting the
+     glow afresh was 2.9 ms a light a frame, the plane's fire and a lightning flash together 5.8). The picture is made
+     for where the camera stands at the start of the loop; the camera strays a few pixels from there, which a glow half
+     the room wide does not show. Up to four colours are kept. */
+  const LMAP = new Map(), LM_E = 1.5; let lmN = 0;
+  function lightMap(v, Q, cols, a, tint) {
+    const I = v.maps, key = cols.join(';') + '|' + a.join(',') + '|' + (tint ? tint.join(',') : '') + '|' + I.dev; let E = LMAP.get(key); if (E) { E.used = ++lmN; return E.c; }
+    if (LMAP.size >= 4) { let old = null; LMAP.forEach((x, k) => { if (!old || x.used < LMAP.get(old).used) old = k; }); E = LMAP.get(old); LMAP.delete(old); }
+    const c = E && E.c.width === I.cw && E.c.height === I.ch ? E.c : mk(I.cw, I.ch), g = c.getContext('2d'), v0 = I.v0(), T = I.T0; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.width, c.height);
+    g.setTransform(T.a * v0.s, 0, 0, T.d * v0.s, T.a * v0.ox + T.e, T.d * v0.oy + T.f); roomLight(g, Q, { iw: v.iw, ih: v.ih }, cols, a, LM_E, 0.5 * LM_E, tint); LMAP.set(key, { c, used: ++lmN }); return c;
+  }
   function roomLight(ctx, Q, v, cols, a, e, floorA, tint) {
+    if (v.maps && v.maps.ctx === ctx) { const c = lightMap(v, Q, cols, a, tint); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = cl(e / LM_E, 0, 1); ctx.drawImage(c, 0, 0); ctx.restore(); return; }
     const cx = (Q[0][0] + Q[1][0] + Q[2][0] + Q[3][0]) / 4, cy = (Q[0][1] + Q[1][1] + Q[2][1] + Q[3][1]) / 4;
     ctx.save(); ctx.globalCompositeOperation = 'screen'; const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, v.iw * 0.85); [0, 0.4, 1].forEach((o, i) => g.addColorStop(o, `rgba(${cols[i].map(Math.round).join(',')},${cl(a[i] * e, 0, 1)})`)); ctx.fillStyle = g; ctx.fillRect(0, 0, v.iw, v.ih);
     let fl = floorLight(Q, v); const k = fl.width / v.iw, y0 = Math.floor(v.ih * 0.74 * k) / k;
@@ -277,27 +290,34 @@ const Studio = (() => {
      happening to the flats, the drops on the glass, the frames on the wall, him. A lightning flash lights the clouds, so
      for the steps a flash touches the sky is left out of the kept picture and drawn live. ---------- */
   const QH = 12, BOT = []; let botN = 0;
-  const sigOf = cfg => [cfg.weather, cfg.rain, cfg.lightning, cfg.lamps, cfg.flicker, cfg.sway, cfg.clouds, cfg.drift, cfg.loop, cfg.vfocus, cfg.focus, cfg.tower, cfg.mark, cfg.marksOwn, cfg.room && cfg.room.asset, typeof Layers !== 'undefined' && Layers.assets[LOGO] && Layers.assets[LOGO].bmp ? 1 : 0].join('|') + JSON.stringify([cfg.neon, cfg.stings, cfg.events, cfg.avatar && [cfg.avatar.x, cfg.avatar.kind], cfg.marksOwn ? cfg.marks : 0]);
+  const sigOf = cfg => [cfg.weather, cfg.rain, cfg.lightning, cfg.lamps, cfg.flicker, cfg.sway, cfg.clouds, cfg.drift, cfg.loop, cfg.vfocus, cfg.focus, cfg.tower, cfg.decor, cfg.mark, cfg.marksOwn, cfg.room && cfg.room.asset, typeof Layers !== 'undefined' && Layers.assets[LOGO] && Layers.assets[LOGO].bmp ? 1 : 0].join('|') + JSON.stringify([cfg.neon, cfg.stings, cfg.events, cfg.avatar && [cfg.avatar.x, cfg.avatar.kind], cfg.marksOwn ? cfg.marks : 0]);
   // The room, its light and the camera at the start of a step
   function stillAt(cfg, bmp, W, H, base, tq) {
     const v = view(cfg, W, H, tq), M = cfg.marks || {}; v.px = v.s * base; v.px0 = v.s0 * base; v.fast = v.moving = true;
     const evs = Ev && (cfg.events || []).length, evOn = Ev && (evs || (cfg.tower && cfg.tower !== 'standing')), Pz = evOn ? Ev.pose(cfg, tq) : null, kit = Pz && (Pz.gone || Pz.draw) ? towerKit(cfg, bmp) : null;
     v.pic = Pz && Pz.gone && kit ? kit.gone : bmp; v.B = bigRoom(v.pic, v.s0 * base * 1.01);
     const flash = t => Math.max(flashAt(cfg, t).e, evs ? Ev.light(cfg, t).flash : 0), L = lampsAt(cfg, M, tq, evs ? Ev.light(cfg, tq) : null);
-    return { v, M, lamps: L.lamps, room: L.room, calm: flash(tq) <= 0.01 && flash(tq + 1 / QH - 1e-4) <= 0.01, tq };
+    const EL = evs ? Ev.light(cfg, tq) : null;
+    return { v, M, lamps: L.lamps, room: L.room, pw: EL ? 1 - cl(EL.roomOff, 0, 1) * 0.8 : 1, calm: flash(tq) <= 0.01 && flash(tq + 1 / QH - 1e-4) <= 0.01, tq };
   }
   function stillPart(E, cfg, T0) {
     const g = E.g, S = E.S, v = S.v, M = S.M, L = loopOf(cfg), w = WX[cfg.weather] || WX.rain; g.setTransform(T0.a * v.s, 0, 0, T0.d * v.s, T0.a * v.ox + T0.e, T0.d * v.oy + T0.f); g.globalAlpha = 1; g.imageSmoothingQuality = 'low';
     if (E.step === 0) g.drawImage(v.B.c, 0, 0, v.iw, v.ih);   // (the room covers the frame, so what was kept here before is painted over)
     else if (E.step === 1) { const R = S.calm && M.glass ? roomBits(cfg, v, v.pic) : null; if (R) { g.save(); pathOf(g, M.glass.map(m => P(m, v))); g.clip(); if (cfg.clouds !== false) clouds(g, R, pmod(S.tq, L), L, { e: 0 }, v); if (w.snow) snowLying(g, cfg, M, v, R, cl(+cfg.rain, 0, 2)); g.restore(); } }
-    else if (E.step === 2) { if (cfg.sway !== false) drawPlants(g, v.B, M, v, S.tq, L); if (cfg.neon !== false && !(cfg.neon && cfg.neon.on === false)) drawNeon(g, cfg, v, S.tq, L, S.room); drawLight(g, cfg, M, v, S.tq, S.lamps, { e: 0 }, S.room, false); }
+    else if (E.step === 2) { if (cfg.sway !== false) drawPlants(g, v.B, M, v, S.tq, L); if (cfg.neon !== false && !(cfg.neon && cfg.neon.on === false)) drawNeon(g, cfg, v, S.tq, L, S.room); drawLight(g, cfg, M, v, S.tq, S.lamps, { e: 0 }, S.room, false);
+      const dth = Dc && M.glass ? Dc.themeOf(cfg) : null, wa = dth && Dc.wash(dth); if (wa) windowGlow(g, M.glass.map(m => P(m, v)), v, wa.slice(0, 3), wa[3] * S.pw); }   // (the steady tint the decorations' bulbs give the room)
     else { /* The wet glass, a picture of its own (it lies over the rain and whatever is happening outside): the mist, and
               every bead that sits still all through this step. The beads landing or drying, and the runners, are drawn on
               top each frame. */
       const R = M.glass ? roomBits(cfg, v, v.pic) : null, amt = cl(+cfg.rain, 0, 2); E.top = null;
       if (R && amt > 0 && (w.beads || w.runners || w.snow)) { const ax = T0.a * v.s, ay = T0.d * v.s, x = Math.floor(ax * R.x0 + T0.a * v.ox + T0.e) - 2, y = Math.floor(ay * R.y0 + T0.d * v.oy + T0.f) - 2, tw = Math.ceil(ax * R.w) + 6, th = Math.ceil(ay * R.h) + 6;
         if (!E.tc || E.tc.width !== tw || E.tc.height !== th) { E.tc = mk(tw, th); E.tg = E.tc.getContext('2d', { willReadFrequently: true }); } const tg = E.tg; tg.setTransform(1, 0, 0, 1, 0, 0); tg.globalAlpha = 1; tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, tw, th); tg.setTransform(ax, 0, 0, ay, T0.a * v.ox + T0.e - x, T0.d * v.oy + T0.f - y); tg.imageSmoothingQuality = 'low';
-        mistOn(tg, R, w, amt); if (w.beads) glass(tg, M.glass.map(m => P(m, v)), R, 0, L, w, amt, v, 1, S.tq, 1 / QH); try { tg.getImageData(0, 0, 1, 1); } catch (e) { } E.top = { c: E.tc, x, y, tq: S.tq }; } }
+        mistOn(tg, R, w, amt); if (w.beads) glass(tg, M.glass.map(m => P(m, v)), R, 0, L, w, amt, v, 1, S.tq, 1 / QH); try { tg.getImageData(0, 0, 1, 1); } catch (e) { } E.top = { c: E.tc, x, y, tq: S.tq }; }
+      // and the decorations' own lights (bulbs, candles, pumpkin faces: they breathe slowly), which are added on over the room
+      const dth = Dc && M.glass ? Dc.themeOf(cfg) : null; E.dl = null;
+      if (dth) { if (!E.dc || E.dc.width !== E.c.width || E.dc.height !== E.c.height) { E.dc = mk(E.c.width, E.c.height); E.dg = E.dc.getContext('2d', { willReadFrequently: true }); } const dg = E.dg; dg.setTransform(1, 0, 0, 1, 0, 0); dg.globalAlpha = 1; dg.globalCompositeOperation = 'source-over'; dg.clearRect(0, 0, E.dc.width, E.dc.height); dg.setTransform(T0.a * v.s, 0, 0, T0.d * v.s, T0.a * v.ox + T0.e, T0.d * v.oy + T0.f);
+        Dc.lightPass(dg, dth, { Q: M.glass.map(m => P(m, v)), v, M, builtin: !!(hasBuiltin && cfg.room && cfg.room.asset === BUILTIN && !cfg.marksOwn), t: S.tq, L }, S.room, 1); dg.globalCompositeOperation = 'source-over'; dg.globalAlpha = 1; try { dg.getImageData(0, 0, 1, 1); } catch (e) { } E.dl = E.dc;
+        const bx = Dc.lightsBox(dth, { Q: M.glass.map(m => P(m, v)), v, M, builtin: !!(hasBuiltin && cfg.room && cfg.room.asset === BUILTIN && !cfg.marksOwn) }), dm = dg.getTransform(), X0 = Math.max(0, Math.floor(dm.a * bx[0] + dm.e)), Y0 = Math.max(0, Math.floor(dm.d * bx[1] + dm.f)); E.dlBox = [X0, Y0, Math.max(1, Math.min(E.dc.width, Math.ceil(dm.a * bx[2] + dm.e)) - X0), Math.max(1, Math.min(E.dc.height, Math.ceil(dm.d * bx[3] + dm.f)) - Y0)]; } }
     E.step++; try { g.getImageData(0, 0, 1, 1); } catch (e) { }   // a canvas only paints when it is read: read now, or all three parts would be painted in the frame that first lays the picture down
   }
   // The kept picture for this step (made now if it is not there), and a part of the next one's
@@ -327,7 +347,7 @@ const Studio = (() => {
     v.Pz = Pz; v.kit = kit; v.pic = Pz && Pz.gone && kit ? kit.gone : bmp; v.EL = Ev && (cfg.events || []).length ? Ev.light(cfg, t) : null;
     mark(null, ctx); const B = bigRoom(v.pic, v.s0 * base * 1.01); v.B = B;
     const still = moving && !DBG.noStill && T0 && Math.abs(T0.b) < 1e-6 && Math.abs(T0.c) < 1e-6 && T0.a > 0 && T0.d > 0 && ctx.canvas && ctx.canvas.width * ctx.canvas.height <= 2600000 ? stillFor(ctx, cfg, bmp, sigOf(cfg), W, H, T0, base, tv) : null;
-    if (still) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(still.c, 0, 0); ctx.restore(); v.skyKept = still.S.calm; v.top = still.top; mark('still part: laid down', ctx); }
+    if (still) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(still.c, 0, 0); ctx.restore(); v.skyKept = still.S.calm; v.top = still.top; v.maps = { ctx, cw: ctx.canvas.width, ch: ctx.canvas.height, T0, dev: still.dev, v0: () => view(cfg, W, H, 0) }; mark('still part: laid down', ctx); }
     else { ctx.drawImage(B.c, 0, 0, v.iw, v.ih); mark('room', ctx); }
     let fl = flashAt(cfg, t); if (v.EL && v.EL.flash > fl.e) fl = { e: v.EL.flash, best: null };
     const { lamps, room } = lampsAt(cfg, M, t, v.EL);
@@ -339,8 +359,8 @@ const Studio = (() => {
     const dth = Dc && M.glass ? Dc.themeOf(cfg) : null, DX = dth ? { Q: M.glass.map(m => P(m, v)), v, M, builtin: !!(hasBuiltin && cfg.room && cfg.room.asset === BUILTIN && !cfg.marksOwn), t, L } : null;
     if (dth) Dc.roomPass(ctx, dth, DX); mark('decorations', ctx);
     if (!still) drawLight(ctx, cfg, M, v, t, lamps, fl, room, false); mark('lamps', ctx);
-    if (dth) { const pw = v.EL ? 1 - cl(v.EL.roomOff, 0, 1) * 0.8 : 1; if (pw > 0.05) { ctx.save(); ctx.globalAlpha = pw; Dc.lightPass(ctx, dth, DX, room); ctx.restore(); }
-      const wa = Dc.wash(dth); if (wa) windowGlow(ctx, DX.Q, v, wa.slice(0, 3), wa[3] * pw); const fw = Dc.flash(dth, t, L); if (fw) windowGlow(ctx, DX.Q, v, fw.rgb, fw.e); mark('decoration lights', ctx); }
+    if (dth) { const pw = v.EL ? 1 - cl(v.EL.roomOff, 0, 1) * 0.8 : 1; if (pw > 0.05) { if (still && still.dl) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = pw; const b = still.dlBox; ctx.drawImage(still.dl, b[0], b[1], b[2], b[3], b[0], b[1], b[2], b[3]); ctx.restore(); } ctx.save(); ctx.globalAlpha = pw; Dc.lightPass(ctx, dth, DX, room, still && still.dl ? 2 : 0); ctx.restore(); }
+      const wa = Dc.wash(dth); if (wa && !still) windowGlow(ctx, DX.Q, v, wa.slice(0, 3), wa[3] * pw); const fw = Dc.flash(dth, t, L); if (fw) windowGlow(ctx, DX.Q, v, fw.rgb, fw.e); mark('decoration lights', ctx); }
     const asChar = cfg.avatar && cfg.avatar.kind === 'char';
     if (asChar) { drawLight(ctx, cfg, M, v, t, lamps, fl, room, true); mark('room light', ctx); drawAvatar(ctx, cfg, v, tAv, lamps, fl, room, M); }
     else { drawAvatar(ctx, cfg, v, tAv, lamps, fl, room, M); drawLight(ctx, cfg, M, v, t, lamps, fl, room, true); mark('room light', ctx); }
@@ -380,16 +400,26 @@ const Studio = (() => {
     if (v.top) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(v.top.c, v.top.x, v.top.y); ctx.restore(); mark('wet glass: laid down', ctx); }
     if ((w.beads || w.runners) && amt > 0) glass(ctx, Q, R, tl, L, w, amt, v, v.top ? 2 : 0, v.top ? v.top.tq : 0, 1 / QH); mark('drops on the glass', ctx);
     if (X) Ev.onGlass(X); mark('events', ctx);
-    // Snow gathered against the bottom of the glass: soft, heavier in the corners, with a faint frosting above it
-    if (w.snow) { const S = v.iw / 1672, b1 = onGlass(Q, 0, 1), b0 = onGlass(Q, 1, 1), hh = R.h * 0.07 * Math.max(0.6, amt);
-      const fr = ctx.createLinearGradient(0, b1[1] - hh * 2.2, 0, b1[1]); fr.addColorStop(0, 'rgba(200,210,235,0)'); fr.addColorStop(1, 'rgba(200,210,235,0.16)'); ctx.fillStyle = fr; ctx.fillRect(R.x0, b1[1] - hh * 2.2, R.w, hh * 2.2 + 4);
-      const pts = []; for (let i = 0; i <= 48; i++) { const a = i / 48, p = onGlass(Q, a, 1), corner = Math.max(sm((0.12 - a) / 0.12), sm((a - 0.88) / 0.12)), hgt = (3.5 + 1.6 * Math.sin(a * 11 + 1) + 1.1 * Math.sin(a * 29) + corner * 16) * S * Math.max(0.6, amt); pts.push([p[0], p[1] - hgt]); }
-      ctx.save(); ctx.filter = 'blur(' + (1.2 * (v.px || v.s)).toFixed(2) + 'px)'; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.lineTo(b0[0], b0[1] + 6); ctx.lineTo(b1[0], b1[1] + 6); ctx.closePath();
-      const gr = ctx.createLinearGradient(0, b1[1] - 20 * S, 0, b1[1]); gr.addColorStop(0, 'rgba(196,206,232,0.85)'); gr.addColorStop(1, 'rgba(120,132,165,0.9)'); ctx.fillStyle = gr; ctx.fill(); ctx.restore(); }
+    if (w.snow) { if (v.moving) sillSnowKept(ctx, Q, R, v, amt); else sillSnow(ctx, Q, R, v, amt); }
     ctx.restore();
     // Things on the sill (a plant, a mug) stay in front of the glass
     const bmp = roomBmp(cfg);
     (M.front || []).forEach(f => { const F = frontPiece(v, f); if (F) ctx.drawImage(F.c, F.x0, F.y0, F.w, F.h); }); mark('window', ctx);
+  }
+  // Snow gathered against the bottom of the glass: soft, heavier in the corners, with a faint frosting above it
+  function sillSnow(ctx, Q, R, v, amt) { const S = v.iw / 1672, b1 = onGlass(Q, 0, 1), b0 = onGlass(Q, 1, 1), hh = R.h * 0.07 * Math.max(0.6, amt);
+      const fr = ctx.createLinearGradient(0, b1[1] - hh * 2.2, 0, b1[1]); fr.addColorStop(0, 'rgba(200,210,235,0)'); fr.addColorStop(1, 'rgba(200,210,235,0.16)'); ctx.fillStyle = fr; ctx.fillRect(R.x0, b1[1] - hh * 2.2, R.w, hh * 2.2 + 4);
+      const pts = []; for (let i = 0; i <= 48; i++) { const a = i / 48, p = onGlass(Q, a, 1), corner = Math.max(sm((0.12 - a) / 0.12), sm((a - 0.88) / 0.12)), hgt = (3.5 + 1.6 * Math.sin(a * 11 + 1) + 1.1 * Math.sin(a * 29) + corner * 16) * S * Math.max(0.6, amt); pts.push([p[0], p[1] - hgt]); }
+      ctx.save(); ctx.filter = 'blur(' + (1.2 * (v.px || v.s)).toFixed(2) + 'px)'; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.lineTo(b0[0], b0[1] + 6); ctx.lineTo(b1[0], b1[1] + 6); ctx.closePath();
+      const gr = ctx.createLinearGradient(0, b1[1] - 20 * S, 0, b1[1]); gr.addColorStop(0, 'rgba(196,206,232,0.85)'); gr.addColorStop(1, 'rgba(120,132,165,0.9)'); ctx.fillStyle = gr; ctx.fill(); ctx.restore(); }
+  /* Playing, it is laid on from a picture made once (it never moves, and softening its edge afresh every frame was
+     0.7 ms): the strip along the bottom of the glass, at the size the room is at its closest */
+  const sillCache = new Map();
+  function sillSnowKept(ctx, Q, R, v, amt) {
+    const S = v.iw / 1672, px = v.px0 || v.px || v.s, b1 = onGlass(Q, 0, 1), b0 = onGlass(Q, 1, 1), up = Math.max(R.h * 0.07 * Math.max(0.6, amt) * 2.2, 26 * S * Math.max(0.6, amt)) + 8, x = R.x0 - 6, y = Math.min(b0[1], b1[1]) - up, w = R.w + 12, h = Math.max(b0[1], b1[1]) + 12 - y;
+    const key = [Q.map(p => p.map(Math.round).join(',')).join(';'), Math.round(R.x0), Math.round(R.w), Math.round(R.h), amt.toFixed(3), Math.round(px * 50), v.iw].join('|'); let c = sillCache.get(key);
+    if (!c) { if (sillCache.size > 4) sillCache.clear(); c = mk(w * px, h * px); const g = c.getContext('2d'); g.setTransform(px, 0, 0, px, -x * px, -y * px); sillSnow(g, Q, R, { iw: v.iw, px, s: px }, amt); sillCache.set(key, c); }
+    ctx.drawImage(c, x, y, c.width / px, c.height / px);
   }
   // Mist on the glass and fog low down outside, made once for the weather and laid on in one go
   function mistOn(ctx, R, w, amt) { const mfa = (w.beads || w.snow) && amt > 0 ? cl(0.22 * w.fog * (0.5 + amt * 0.5), 0, 0.5) : 0; if (!(mfa || w.fog)) return; const key = mfa.toFixed(3) + ':' + w.fog; R.mf = R.mf || {}; let c = R.mf[key];
@@ -515,7 +545,9 @@ const Studio = (() => {
     // Lightning lights the room from the window
     if (fl.e > 0.01 && M.glass) roomLight(ctx, M.glass.map(m => P(m, v)), v, [[150, 165, 240], [110, 125, 200], [80, 90, 160]], [0.3, 0.13, 0.05], fl.e, 0.5 * cl(fl.e, 0, 1.2), null);
     // Whatever is going on outside lights the room too (the avatar carries on regardless)
-    if (v.EL && M.glass && v.EL.glow.length) { let e = 0; const c = [0, 0, 0]; v.EL.glow.forEach(([rgb, x]) => { if (x <= 0) return; e += x; rgb.forEach((q, i) => { c[i] += q * x; }); }); if (e > 0.015) windowGlow(ctx, M.glass.map(m => P(m, v)), v, c.map(q => q / e), e); }
+    if (v.EL && M.glass && v.EL.glow.length) { let e = 0, n = 0; const c = [0, 0, 0]; v.EL.glow.forEach(([rgb, x]) => { if (x <= 0) return; e += x; n++; rgb.forEach((q, i) => { c[i] += q * x; }); });
+      if (e > 0.015) { if (v.maps && n <= 3) { const Q = M.glass.map(m => P(m, v)); v.EL.glow.forEach(([rgb, x]) => { if (x > 0.004) roomLight(ctx, Q, v, [rgb, rgb, rgb], [0.32, 0.14, 0.05], x, cl(0.5 * x, 0, 1), rgb); }); }   /* each colour's own kept picture (lights add up the same either way, to within a level) */
+        else windowGlow(ctx, M.glass.map(m => P(m, v)), v, c.map(q => q / e), e); } }
     void S;
   }
 
@@ -650,7 +682,7 @@ const Studio = (() => {
       if (fl.e > 0.01) fills.push([[170, 185, 255], 0.28 * cl(fl.e, 0, 1)]);
       if (dim < 0.99) fills.push([[4, 6, 14], cl((1 - dim) * 0.85, 0, 0.85)]);
     }
-    const gradeO = grade > 0 ? { ga: 0.4 * grade, K: [28, 20, 34], M: [1, Math.round(lerp(255, 226, grade)) / 255, Math.round(lerp(255, 200, grade)) / 255] } : null, wall = isChar && se > 0.02;
+    const gradeO = grade > 0 ? { ga: 0.4 * grade, K: [28, 20, 34], M: [1, Math.round(lerp(255, 226, grade)) / 255, Math.round(lerp(255, 200, grade)) / 255] } : null, wall = isChar && se > (v.moving ? 0.05 : 0.02);   // (playing, a shadow under 4 in a hundred strong is left out: it cannot be seen and costs as much as a dark one)
     const wallAt = () => { const ox = -wdir[0] * bw * 0.11, oy = -wdir[1] * bh * 0.06 - bh * 0.01; return [bx + ox - bw * 0.02, by + oy - bh * 0.02, bw * 1.04, bh * 1.04, cl(0.7 * se, 0, 0.7)]; };
     const floor = () => { if (shadow > 0) { ctx.save(); const cx = bx + bw / 2, cy = by + bh * 0.985, g = ctx.createRadialGradient(cx, cy, 0, cx, cy, bw * 0.6); g.addColorStop(0, `rgba(0,0,0,${0.55 * shadow})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.translate(cx, cy); ctx.scale(1, 0.16); ctx.translate(-cx, -cy); ctx.fillStyle = g; ctx.fillRect(cx - bw * 0.6, cy - bw * 0.6, bw * 1.2, bw * 1.2); ctx.restore(); } };   // a soft shadow on the floor under the desk
     if (fast) {
@@ -658,7 +690,7 @@ const Studio = (() => {
       const B = litPass(a, ag, { grade: gradeO, rims: rims.filter(r => r[3] > 0.01), fills, washes }); mark('him: lit', ag); if (DBG.grab) DBG.shot = ag.getImageData(0, 0, a.width, a.height); if (!B) return;
       // only the part of the picture he is in is laid on (the rest is empty, and laying on empty picture costs as much as full)
       const sx = Math.max(0, B.x0 - 2), sy = Math.max(0, B.y0 - 2), sw = Math.min(a.width, B.x1 + 3) - sx, sh = Math.min(a.height, B.y1 + 3) - sy;
-      if (wall) { const W4 = wallAt(), fx = W4[2] / cw, fy = W4[3] / ch; ctx.save(); bandClip(ctx, B, 0, 0, fx, fy, W4[0], W4[1]); ctx.globalAlpha = W4[4]; ctx.drawImage(sb, sx, sy, sw, sh, W4[0] + sx * fx, W4[1] + sy * fy, sw * fx, sh * fy); ctx.restore(); mark('him: shadow on the wall', ctx); }
+      if (wall) { const W4 = wallAt(), fx = W4[2] / cw, fy = W4[3] / ch; ctx.save(); bandClip(ctx, B, 0, 0, fx, fy, W4[0], W4[1]); ctx.globalAlpha = W4[4]; if (v.moving) ctx.imageSmoothingEnabled = false;   /* playing: a flat dark shape behind him for the length of a flash, laid on without smoothing (a quarter of the cost) */ ctx.drawImage(sb, sx, sy, sw, sh, W4[0] + sx * fx, W4[1] + sy * fy, sw * fx, sh * fy); ctx.restore(); mark('him: shadow on the wall', ctx); }
       floor(); const fx = bw / cw, fy = bh / ch; ctx.save(); bandClip(ctx, B, 0, 0, fx, fy, bx, by); ctx.drawImage(a, sx, sy, sw, sh, bx + sx * fx, by + sy * fy, sw * fx, sh * fy); ctx.restore(); mark('him: laid on', ctx); return;
     }
     // Exports: the same lights with the canvas's own tools. Match the room: darker and a touch warmer in the shadows, then the edges catch the lamps and the window

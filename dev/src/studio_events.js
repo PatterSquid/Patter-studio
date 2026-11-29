@@ -79,7 +79,13 @@ const StudioEvents = (() => {
         d[q] = cl(R0 * lit, 0, 255); d[q + 1] = cl(G0 * lit, 0, 255); d[q + 2] = cl(B0 * lit, 0, 255); d[q + 3] = Math.round(235 * den); }
       g.putImageData(id, 0, 0); out.push(c); }
     return (SPR[k] = out); }
-  const blob = (ctx, spr, x, y, s, a) => { if (a <= 0.003 || s <= 0) return; ctx.globalAlpha = Math.min(1, a); ctx.drawImage(spr, x - s, y - s, s * 2, s * 2); };
+  /* While the preview plays (ctx.__px is set by layer): a little picture is drawn from a copy near the size it lands at
+     (halved copies made once), with the plain resize. Asking the canvas for its best resize of a 112 pixel puff down to
+     40, a hundred times a frame, was most of what the plane's fire cost; from a copy already near the size the plain
+     resize gives the same soft picture. Paused frames and exports draw as before. */
+  const sized = (spr, px) => { let M = spr.__m; if (!M) { M = spr.__m = [spr]; let c = spr; while (c.width > 12 && c.height > 12 && M.length < 5) { const h = mk(Math.max(1, c.width >> 1), Math.max(1, c.height >> 1)), g = h.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, h.width, h.height); M.push(h); c = h; } }
+    let k = 0; while (k < M.length - 1 && M[k + 1].width >= px) k++; return M[k]; };
+  const blob = (ctx, spr, x, y, s, a) => { if (a <= 0.003 || s <= 0) return; ctx.globalAlpha = Math.min(1, a); ctx.drawImage(ctx.__px ? sized(spr, s * 2 * ctx.__px) : spr, x - s, y - s, s * 2, s * 2); };
   const FIRE = () => glow('rgba(255,130,40,0.95)'), CORE = () => glow('rgba(255,236,170,1)'), SMOKE = i => puffs('30,30,36')[pmod(i | 0, 4)], DUST = i => puffs('112,108,106')[pmod(i | 0, 4)];
   // Flames: a little film of fire (noise rising through a flame shape), 16 frames that repeat
   function flameFrames() { if (SPR.fl) return SPR.fl; const W = 40, H = 72, F = 16, out = [], nz = vnoise(321), nz2 = vnoise(99);
@@ -94,7 +100,7 @@ const StudioEvents = (() => {
     if (a <= 0.01) return; const r = rng(seed), F = flameFrames(); ctx.save(); ctx.globalCompositeOperation = 'lighter';
     blob(ctx, FIRE(), x, y - s * 0.5, s * 1.6, 0.35 * a);
     for (let i = 0; i < 3; i++) { const fr = F[pmod(Math.floor(t * 15 + r() * 16), 16)], w = s * (0.9 - i * 0.15) * (0.9 + 0.2 * r()), h = w * 1.9 * (0.85 + 0.15 * Math.sin(t * 7 + i + seed)), dx = (i - 1) * s * 0.35 + (r() - 0.5) * s * 0.2;
-      ctx.globalAlpha = Math.min(1, a * (i === 1 ? 1 : 0.8)); ctx.drawImage(fr, x + dx - w / 2, y - h * 0.92, w, h); }
+      ctx.globalAlpha = Math.min(1, a * (i === 1 ? 1 : 0.8)); ctx.drawImage(ctx.__px ? sized(fr, w * ctx.__px) : fr, x + dx - w / 2, y - h * 0.92, w, h); }
     ctx.restore(); ctx.globalAlpha = 1;
   }
   // Smoke rising from a point: puffs let go one after another, rising and blowing off to the right
@@ -516,7 +522,7 @@ const StudioEvents = (() => {
     // than blurring (blurK sets how soft)
     const { ctx, R, v } = X; if (!R) { fn(X); return; } const px = (v.px || v.s) / (1 + blurK * 0.9), W = Math.max(2, Math.ceil(R.w * px)), H = Math.max(2, Math.ceil(R.h * px));
     let c = bufs[key]; if (!c || c.width !== W || c.height !== H) c = bufs[key] = mk(W, H); const g = c.getContext('2d');
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H); g.setTransform(px, 0, 0, px, -R.x0 * px, -R.y0 * px); g.imageSmoothingQuality = 'high';
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H); g.setTransform(px, 0, 0, px, -R.x0 * px, -R.y0 * px); g.imageSmoothingQuality = v.moving ? 'low' : 'high'; g.__px = v.moving ? px : 0;
     fn(Object.assign({}, X, { ctx: g }));
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; if (X.grain) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = g.createPattern(grainTex(), 'repeat'); g.save(); g.scale(px * 0.9, px * 0.9); g.fillRect(0, 0, W / (px * 0.9), H / (px * 0.9)); g.restore(); }
     if (haze) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = haze; g.fillRect(0, 0, W, H); } g.globalCompositeOperation = 'source-over';

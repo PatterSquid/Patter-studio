@@ -186,25 +186,43 @@ const StudioDecor = (() => {
     for (let i = n; i >= 0; i--) { const f = i / n; g.lineTo(cx + lerp(-R * 0.62, R * 0.62, f), cy + R * 0.2 + Math.sin(f * Math.PI) * R * 0.5); } g.closePath();
   }
 
+  function boxesOf(c) {
+    const W = c.width, H = c.height; let d; try { d = c.getContext('2d').getImageData(0, 0, W, H).data; } catch (e) { return [[0, 0, W, H]]; }
+    const rows = new Uint8Array(H); for (let y = 0, q = 3; y < H; y++) { let any = 0; for (let x = 0; x < W; x++, q += 4) if (d[q]) { any = 1; q += (W - x) * 4; break; } rows[y] = any; }
+    const out = [], runs = (flag, n, gap) => { const r = []; let a = -1, last = -1e9; for (let i = 0; i < n; i++) if (flag(i)) { if (a < 0) a = i; else if (i - last > gap) { r.push([a, last]); a = i; } last = i; } if (a >= 0) r.push([a, last]); return r; };
+    runs(y => rows[y], H, 10).forEach(([y0, y1]) => { const cols = new Uint8Array(W); for (let y = y0; y <= y1; y++) for (let x = 0, q = y * W * 4 + 3; x < W; x++, q += 4) if (d[q]) cols[x] = 1;
+      runs(x => cols[x], W, 20).forEach(([x0, x1]) => { const X0 = Math.max(0, x0 - 3), Y0 = Math.max(0, y0 - 3); out.push([X0, Y0, Math.min(W, x1 + 4) - X0, Math.min(H, y1 + 4) - Y0]); }); });
+    return out.length ? out : [];
+  }
   /* ---------- Light: bulbs, candles, the pumpkins' faces ---------- */
   const SPR = {}; function glow(col) { if (SPR[col]) return SPR[col]; const c = mk(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, col); gr.addColorStop(0.25, col.replace(/rgb\(([^)]+)\)/, 'rgba($1,0.5)')); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return (SPR[col] = c); }
   const rgbOf = hex => { const h = hex.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; };
-  function lightPass(ctx, theme, X, room) {
+  // The soft glow round a pumpkin's lit face: its shape blurred, made once for the size it is drawn at (blurring it afresh every frame was 18 ms of a Halloween frame)
+  const faceGlow = new Map();
+  function faceBlur(f, blur, px) { const key = [Math.round(f.R * px * 4), f.big ? 1 : 0, Math.round(blur * 4)].join(':'); let c = faceGlow.get(key); if (c) return c; if (faceGlow.size > 12) faceGlow.clear();
+    const pad = Math.ceil(blur * 3) + 2, w = Math.ceil(f.R * px * 1.5) + pad * 2, h = Math.ceil(f.R * px * 1.4) + pad * 2; c = mk(w, h); const g = c.getContext('2d'); g.filter = 'blur(' + blur.toFixed(1) + 'px)'; g.translate(w / 2, pad + f.R * px * 0.5); g.scale(px, px); g.fillStyle = '#ffb030'; faceShape(g, 0, 0, f.R, f.big); g.fill(); c.ox = w / 2; c.oy = pad + f.R * px * 0.5; faceGlow.set(key, c); return c; }
+  /* part: 0 all of it; 1 what can be kept for a twelfth of a second while the preview plays (bulbs, glints, candles and
+     pumpkin faces: they breathe slowly); 2 what cannot (the sparklers' sparks, the spider) */
+  function lightPass(ctx, theme, X, room, part) {
     const s = sprite(theme, X), { t, L } = X, S = s.A.S; ctx.save(); ctx.globalCompositeOperation = 'lighter';
     // Twinkle: each bulb breathes on its own, now and then a run of them chases along
-    s.lights.forEach((b, i) => { const tw = theme === 'christmas' ? 0.55 + 0.45 * Math.max(0, cyc(t, L, 2.6, b.ph)) : theme === 'halloween' ? 0.7 + 0.3 * cyc(t, L, 1.7, b.ph) * (cyc(t, L, 7.3, b.ph * 2) > 0.85 ? -1 : 1) : 0.8 + 0.2 * cyc(t, L, 3.1, b.ph);
+    if (part !== 2) s.lights.forEach((b, i) => { const tw = theme === 'christmas' ? 0.55 + 0.45 * Math.max(0, cyc(t, L, 2.6, b.ph)) : theme === 'halloween' ? 0.7 + 0.3 * cyc(t, L, 1.7, b.ph) * (cyc(t, L, 7.3, b.ph * 2) > 0.85 ? -1 : 1) : 0.8 + 0.2 * cyc(t, L, 3.1, b.ph);
       const [r, g2, b2] = rgbOf(b.col), col = `rgb(${r},${g2},${b2})`; ctx.globalAlpha = cl(tw, 0, 1); const R = b.r * 6; ctx.drawImage(glow(col), b.x - R, b.y - R, R * 2, R * 2); ctx.globalAlpha = cl(tw, 0, 1) * 0.9; ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(b.x, b.y, b.r * 0.8, b.r * 1.2, 0, 0, Math.PI * 2); ctx.fill(); });
-    s.glints.forEach(q => { const k = Math.max(0, cyc(t, L, 1.9, q.ph)); if (k < 0.6) return; const a = (k - 0.6) / 0.4, R = 5 * q.s * a; ctx.globalAlpha = a; ctx.strokeStyle = '#fffbe8'; ctx.lineWidth = 0.9 * q.s; ctx.beginPath(); ctx.moveTo(q.x - R, q.y); ctx.lineTo(q.x + R, q.y); ctx.moveTo(q.x, q.y - R); ctx.lineTo(q.x, q.y + R); ctx.stroke(); ctx.globalAlpha = a * 0.5; ctx.drawImage(glow('rgb(255,250,220)'), q.x - R * 2, q.y - R * 2, R * 4, R * 4); });
-    s.flames.forEach((f, i) => { const fl = 0.75 + 0.15 * cyc(t, L, 0.37, i * 0.3) + 0.1 * cyc(t, L, 0.11, i * 0.7);
-      if (f.kind === 'face') { ctx.save(); ctx.globalAlpha = cl(fl, 0, 1); ctx.fillStyle = '#ffb030'; faceShape(ctx, f.x, f.y, f.R, f.big); ctx.fill(); ctx.globalAlpha = 0.5 * fl; ctx.filter = 'blur(' + (3 * S * (X.v.px || 1)).toFixed(1) + 'px)'; ctx.fill(); ctx.restore(); const R = f.R * 3.2; ctx.globalAlpha = 0.35 * fl; ctx.drawImage(glow('rgb(255,140,40)'), f.x - R, f.y - R, R * 2, R * 2); }
+    if (part !== 2) s.glints.forEach(q => { const k = Math.max(0, cyc(t, L, 1.9, q.ph)); if (k < 0.6) return; const a = (k - 0.6) / 0.4, R = 5 * q.s * a; ctx.globalAlpha = a; ctx.strokeStyle = '#fffbe8'; ctx.lineWidth = 0.9 * q.s; ctx.beginPath(); ctx.moveTo(q.x - R, q.y); ctx.lineTo(q.x + R, q.y); ctx.moveTo(q.x, q.y - R); ctx.lineTo(q.x, q.y + R); ctx.stroke(); ctx.globalAlpha = a * 0.5; ctx.drawImage(glow('rgb(255,250,220)'), q.x - R * 2, q.y - R * 2, R * 4, R * 4); });
+    s.flames.forEach((f, i) => { if (part && (f.kind === 'spark') !== (part === 2)) return; const fl = 0.75 + 0.15 * cyc(t, L, 0.37, i * 0.3) + 0.1 * cyc(t, L, 0.11, i * 0.7);
+      if (f.kind === 'face') { ctx.save(); ctx.globalAlpha = cl(fl, 0, 1); ctx.fillStyle = '#ffb030'; faceShape(ctx, f.x, f.y, f.R, f.big); ctx.fill(); ctx.globalAlpha = 0.5 * fl; const px = X.v.px || 1, gl = faceBlur(f, 3 * S * px, px); ctx.drawImage(gl, f.x - gl.ox / px, f.y - gl.oy / px, gl.width / px, gl.height / px); ctx.restore(); const R = f.R * 3.2; ctx.globalAlpha = 0.35 * fl; ctx.drawImage(glow('rgb(255,140,40)'), f.x - R, f.y - R, R * 2, R * 2); }
       else if (f.kind === 'flame') { const h = 9 * f.s * (0.9 + 0.2 * fl); ctx.globalAlpha = 1; ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.ellipse(f.x, f.y, 2.4 * f.s, h * 0.6, 0, 0, Math.PI * 2); ctx.fill(); const R = 40 * f.s; ctx.globalAlpha = 0.4 * fl; ctx.drawImage(glow('rgb(255,170,80)'), f.x - R, f.y - R, R * 2, R * 2); }
       else if (f.kind === 'spark') { const r0 = rng(Math.floor(pmod(t, L) * 24)); ctx.globalAlpha = 1; ctx.strokeStyle = '#fff6d8'; ctx.lineWidth = 1 * f.s; for (let k = 0; k < 14; k++) { const a = r0() * Math.PI * 2, l = (4 + r0() * 14) * f.s; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x + Math.cos(a) * l, f.y + Math.sin(a) * l); ctx.stroke(); } const R = 50 * f.s; ctx.globalAlpha = 0.5; ctx.drawImage(glow('rgb(255,230,170)'), f.x - R, f.y - R, R * 2, R * 2); } });
     ctx.restore();
     // The spider on its thread, bobbing down from the top of the window
-    if (PLAN[theme].spider) { const Q = s.A.Q, x = lerp(Q[0][0], Q[1][0], 0.62), top = lerp(Q[0][1], Q[1][1], 0.62) + 4 * S, drop = (60 + 26 * cyc(t, L, 6, 0.1) + 4 * cyc(t, L, 0.9, 0.3)) * S, y = top + drop;
+    if (part !== 1 && PLAN[theme].spider) { const Q = s.A.Q, x = lerp(Q[0][0], Q[1][0], 0.62), top = lerp(Q[0][1], Q[1][1], 0.62) + 4 * S, drop = (60 + 26 * cyc(t, L, 6, 0.1) + 4 * cyc(t, L, 0.9, 0.3)) * S, y = top + drop;
       ctx.save(); ctx.strokeStyle = 'rgba(220,220,235,0.5)'; ctx.lineWidth = 0.8 * S; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, y); ctx.stroke(); ctx.fillStyle = '#08080a'; ctx.beginPath(); ctx.ellipse(x, y + 6 * S, 5 * S, 7 * S, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(x, y - 1 * S, 3.4 * S, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#08080a'; ctx.lineWidth = 1.3 * S; for (let k = 0; k < 4; k++) [-1, 1].forEach(sd => { const wig = 0.15 * cyc(t, L, 0.5, k * 0.2); ctx.beginPath(); ctx.moveTo(x, y + (2 + k * 2.4) * S); ctx.quadraticCurveTo(x + sd * 9 * S, y + (k * 3 - 4) * S, x + sd * (12 + k) * S, y + (6 + k * 4 + wig * 10) * S); ctx.stroke(); }); ctx.restore(); }
   }
+  // The box every kept light falls inside (room pixels), so only that much of their picture is laid on
+  function lightsBox(theme, X) { const s = sprite(theme, X); if (s.lbox) return s.lbox; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const add = (x, y, r) => { x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); };
+    s.lights.forEach(b => add(b.x, b.y, b.r * 6 + 2)); s.glints.forEach(q => add(q.x, q.y, 10 * q.s + 2)); s.flames.forEach(f => { if (f.kind === 'face') add(f.x, f.y, f.R * 3.2 + 2); else if (f.kind === 'flame') add(f.x, f.y, 40 * f.s + 2); });
+    return (s.lbox = x1 > x0 ? [x0, y0, x1, y1] : [0, 0, 1, 1]); }
   // Coloured light the decorations throw on the room (the bulbs' wash), as a soft tint around the window
   function wash(theme) { return { christmas: [255, 120, 90, 0.08], halloween: [255, 120, 30, 0.1], valentine: [255, 60, 110, 0.08], standrew: [80, 140, 255, 0.07], match: [80, 140, 255, 0.06], hogmanay: [255, 220, 160, 0.06], burns: [255, 190, 120, 0.06], easter: [255, 230, 160, 0.05], bonfire: [255, 170, 90, 0.05] }[theme]; }
 
@@ -241,7 +259,11 @@ const StudioDecor = (() => {
   /* ---------- Sound: fireworks pop, whizz and crackle ---------- */
   function sounds(cfg, L) { const th = themeOf(cfg); if (!th) return []; return shows(th, L).map(f => ({ t: f.st, k: 'firework', size: f.size, kind: f.kind })); }
 
-  return { THEMES, themeOf, byDate, easter, PLAN, sprite, outsidePass, lightPass, wash, flash, sounds,
+  return { THEMES, themeOf, byDate, easter, PLAN, sprite, outsidePass, lightPass, lightsBox, wash, flash, sounds,
     // Still decorations, laid over the room before the lamps light it
-    roomPass(ctx, theme, X) { const s = sprite(theme, X); ctx.drawImage(s.c, 0, 0, s.c.width / s.k, s.c.height / s.k); } };
+    /* The still parts: one picture the size of the room, nearly all of it empty (a string of bulbs along the top of the
+       window, something on the sill, tinsel on a frame). Laying the whole of it on was 3 ms a frame; only the boxes with
+       something in them are laid on (found once: the rows that have anything, then the runs of columns in each, with
+       clear picture round every box, so the result is the same to the pixel). */
+    roomPass(ctx, theme, X) { const s = sprite(theme, X), k = s.k; if (!s.boxes) s.boxes = boxesOf(s.c); s.boxes.forEach(([x, y, w, h]) => ctx.drawImage(s.c, x, y, w, h, x / k, y / k, w / k, h / k)); } };
 })();
