@@ -183,9 +183,9 @@ const E = (() => {
       if (playing && !scrubbing) { t += dt; if (loop) { if (t > loop[1] || t < loop[0] - 0.05) t = loop[0]; } else if (t >= dur) { t = dur; playing = false; } }
       // When paused, only redraw if something actually changed (time, settings or size), so the computer isn't kept busy
       if (!playing) { if (dirty || now - heavyAt > 240 || mod.id !== heavyMod) { heavyKey = JSON.stringify(cfg) + JSON.stringify(look); heavyAt = now; heavyMod = mod.id; dirty = false; }
-        const key = t.toFixed(4) + '|' + mode + (previewOnCpu() ? 'c' : 'g') + '|' + mod.id + '|' + (typeof Media !== 'undefined' ? Media.tick : 0) + '|' + (typeof CutMedia !== 'undefined' ? CutMedia.tick : 0) + '|' + (typeof Character !== 'undefined' ? Character.ticks : 0) + '|' + (typeof Packs !== 'undefined' ? Packs.version : 0) + '|' + heavyKey + canvas.clientWidth + 'x' + canvas.clientHeight + '|' + (E.fontVersion || 0) + '|' + (typeof GeoData !== 'undefined' ? GeoData.state.version : 0); if (key === lastKey) { if (performance.now() - active > 700) { nap(200); return; } onTime && onTime(Math.min(t, dur), dur, playing); requestAnimationFrame(frame); return; } lastKey = key; } else lastKey = '';
+        const key = t.toFixed(4) + '|' + mode + (previewOnCpu() ? 'c' : 'g') + (scrubbing ? 's' : '') + '|' + mod.id + '|' + (typeof Media !== 'undefined' ? Media.tick : 0) + '|' + (typeof CutMedia !== 'undefined' ? CutMedia.tick : 0) + '|' + (typeof Character !== 'undefined' ? Character.ticks : 0) + '|' + (typeof Packs !== 'undefined' ? Packs.version : 0) + '|' + heavyKey + canvas.clientWidth + 'x' + canvas.clientHeight + '|' + (E.fontVersion || 0) + '|' + (typeof GeoData !== 'undefined' ? GeoData.state.version : 0); if (key === lastKey) { if (performance.now() - active > 700) { nap(200); return; } onTime && onTime(Math.min(t, dur), dur, playing); requestAnimationFrame(frame); return; } lastKey = key; } else lastKey = '';
       // Normal previews are at most 1.5 pixels per screen pixel (a sharp laptop screen at scale 2 doesn't need 4 times the work)
-      const dpr = mode === 'draft' ? Math.min(1, window.devicePixelRatio || 1) * 0.5 : Math.min(window.devicePixelRatio || 1, mode === 'full' ? 2 : 1.5) * (mode === 'full' ? 1 : quality), cw = canvas.clientWidth, ch = canvas.clientHeight;
+      const dpr = mode === 'draft' ? Math.min(1, window.devicePixelRatio || 1) * 0.5 : Math.min(window.devicePixelRatio || 1, mode === 'full' ? 2 : 1.5) * (mode === 'full' || (!playing && !scrubbing) ? 1 : quality), cw = canvas.clientWidth, ch = canvas.clientHeight;   // a paused picture is always at full sharpness; only the playing one gives any up (below)
       const pxW = Math.round(cw * dpr), pxH = Math.round(ch * dpr);
       if (canvas.width !== pxW || canvas.height !== pxH) { canvas.width = pxW; canvas.height = pxH; }
       // Draw on the processor and hand the finished picture over in one go: on built in graphics (his Intel laptop) painting
@@ -200,7 +200,7 @@ const E = (() => {
       // While playing, use the smooth preview's ready made frame when there is one; paused frames are always drawn live
       const cf = cache && playing && !scrubbing && cache.frameAt ? cache.frameAt(Math.min(t, dur)) : null;
       if (cf) { ctx.drawImage(cf, 0, 0, W, H); } else
-      try { mod.draw(ctx, Math.min(t, dur), cfg, Object.assign({}, look, { preview: mode !== 'full', paused: !playing || scrubbing }), W, H); } catch (e) { console.error(e); }
+      try { mod.draw(ctx, Math.min(t, dur), cfg, Object.assign({}, look, { preview: mode !== 'full', paused: !playing || scrubbing, scrub: scrubbing }), W, H); } catch (e) { console.error(e); }   // scrub: a tab may draw the quick way while the scrubber is dragged (the Studio does); the frame is drawn again in full when it is let go
       ctx.restore(); if (onCpu && pxW > 0 && pxH > 0) { vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.clearRect(0, 0, canvas.width, canvas.height); vctx.drawImage(cpu, 0, 0); } onTime && onTime(Math.min(t, dur), dur, playing);
       // Keep the preview smooth: drop the preview resolution a notch on slow frames, raise it again when there's headroom.
       const ms = performance.now() - fs; avg = avg * 0.9 + ms * 0.1; if (!cf) { recent.push(ms); if (recent.length > 5) recent.shift(); }
@@ -217,7 +217,11 @@ const E = (() => {
           seen = miss = 0; } }
       else if (!playing) warm = 0;
       wasPlaying = playing && !scrubbing; lastShown = now; shownN++;
-      if (!cf && ++count % 30 === 0 && mode === 'normal') { if (avg > 20 && quality > 0.5) quality = Math.max(0.5, quality - 0.15); else if (avg < 8 && quality < 1) quality = Math.min(1, quality + 0.1); }
+      /* Sharpness is given up only to hold thirty pictures a second: when the playing pictures take most of two screen
+         refreshes to draw, a notch off the preview's size; back up when the next size up would fit with room to spare.
+         (It used to drop whenever a picture took over 20 ms and only come back under 8: a tab drawing in 12 to 25 ms sat at
+         a soft picture for nothing, and the heavy pictures drawn while paused pushed it down too.) */
+      if (!cf && playing && !scrubbing && ++count % 30 === 0 && mode === 'normal') { const two = 2 * vs; if (drawEma > 0.85 * two && quality > 0.5) quality = Math.max(0.5, quality - 0.15); else if (quality < 1 && drawEma * Math.pow((quality + 0.1) / quality, 2) < 0.62 * two) quality = Math.min(1, quality + 0.1); }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);

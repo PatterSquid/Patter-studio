@@ -167,14 +167,17 @@ const Studio = (() => {
   const cloudBuf = {};
   function clouds(ctx, R, tl, L, fl, v) {
     // at the size the window shows on screen (soft clouds need no more), never above half the picture's own size
-    const k = Math.min(0.5, Math.max(0.1, ((v && (v.px || v.s)) || 0.5) * 0.75));
-    if (!R.sky) return; const w = Math.max(2, Math.round(R.w * k)), h = Math.max(2, Math.round(R.h * k)); let c = cloudBuf.c; if (!c || c.width !== w || c.height !== h) c = cloudBuf.c = mk(w, h); const g = c.getContext('2d');
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h);
+    const k = Math.min(0.5, Math.max(0.1, ((v && (v.px || v.s)) || 0.5) * (v && v.moving ? 0.5 : 0.75)));   // (playing: two thirds of that; they are soft shapes, and they are painted every frame)
+    if (!R.sky) return; const w = Math.max(2, Math.round(R.w * k)), h = Math.max(2, Math.round(R.h * k));
+    // only as far down as there is any sky (below the lowest point of the skyline the clouds are cut away anyway): the same picture for about half the painting
+    if (R.skyH == null) { let m = 0; const ln = R.sky.line; if (ln) for (let i = 0; i < ln.length; i++) if (ln[i] > m) m = ln[i]; R.skyH = ln ? cl((m + 3) / Math.max(1, Math.round(R.h)), 0.05, 1) : 1; }
+    const hc = Math.max(2, Math.min(h, Math.ceil(h * R.skyH))); let c = cloudBuf.c; if (!c || c.width !== w || c.height !== hc) c = cloudBuf.c = mk(w, hc); const g = c.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, hc);
     const layer = (tex, tw, th, y, tiles, a) => { const off = (tl / L) * tw * tiles; g.globalAlpha = a; for (let x = -tw + (off % tw); x < w; x += tw) g.drawImage(tex, x, y, tw, th); };
     layer(cloudTex(7, true), w * 1.4, h * 0.75, h * 0.02, 1, 0.42);
     layer(cloudTex(19, false), w * 1.1, h * 0.6, h * 0.08, 2, 0.16 + 0.5 * cl(fl.e, 0, 1));
     g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(R.sky, 0, 0, w, h);
-    ctx.drawImage(c, R.x0, R.y0, R.w, R.h);
+    g.globalCompositeOperation = 'source-over'; ctx.drawImage(c, 0, 0, w, hc, R.x0, R.y0, R.w, R.h * hc / h);
   }
   // A point on the glass from (0..1, 0..1) across and down it; the glass may be a slanted four sided shape
   const onGlass = (Q, a, b) => { const top = [lerp(Q[0][0], Q[1][0], a), lerp(Q[0][1], Q[1][1], a)], bot = [lerp(Q[3][0], Q[2][0], a), lerp(Q[3][1], Q[2][1], a)]; return [lerp(top[0], bot[0], b), lerp(top[1], bot[1], b)]; };
@@ -278,17 +281,17 @@ const Studio = (() => {
 
      Most of a frame's time went on things that hardly change from one frame to the next: the room itself (the camera
      drifts a fraction of a pixel a frame, but that fraction means the whole picture is resized every frame: 2.5 ms),
-     the clouds (a tile a loop), the snow lying, the plants (a pixel or two a second), the sign, the lamps' glow.
+     the snow lying, the plants (a pixel or two a second), the sign, the lamps' glow.
      While the preview plays the camera is held for a twelfth of a second at a time (it moves under a fifth of a pixel a
      step: nothing the eye can pick out) and those things are painted once a step into a picture of their own, in the
      frame's own pixels, which a frame lays down with a plain copy (0.3 ms). The next step's picture is painted ahead, a
-     part a frame (the room, the sky, the rest), so no frame carries the whole of it. Everything is still a pure function of
+     part a frame (the room, the snow, the rest, the wet glass), so no frame carries the whole of it. Everything is still a pure function of
      time (the step is the time rounded down). Paused frames and exports are drawn exactly as before, every frame at
      its own moment.
 
-     What moves faster is still drawn every frame on top: lights and cars outside, rain, snow falling, whatever is
-     happening to the flats, the drops on the glass, the frames on the wall, him. A lightning flash lights the clouds, so
-     for the steps a flash touches the sky is left out of the kept picture and drawn live. ---------- */
+     What moves faster is still drawn every frame on top: the clouds (they cross the window in twenty seconds: held for
+     a twelfth of a second they would be seen to step), lights and cars outside, rain, snow falling, whatever is
+     happening to the flats, the drops landing and running on the glass, the frames on the wall, him. ---------- */
   const QH = 12, BOT = []; let botN = 0;
   const sigOf = cfg => [cfg.weather, cfg.rain, cfg.lightning, cfg.lamps, cfg.flicker, cfg.sway, cfg.clouds, cfg.drift, cfg.loop, cfg.vfocus, cfg.focus, cfg.tower, cfg.decor, cfg.mark, cfg.marksOwn, cfg.room && cfg.room.asset, typeof Layers !== 'undefined' && Layers.assets[LOGO] && Layers.assets[LOGO].bmp ? 1 : 0].join('|') + JSON.stringify([cfg.neon, cfg.stings, cfg.events, cfg.avatar && [cfg.avatar.x, cfg.avatar.kind], cfg.marksOwn ? cfg.marks : 0]);
   // The room, its light and the camera at the start of a step
@@ -296,14 +299,14 @@ const Studio = (() => {
     const v = view(cfg, W, H, tq), M = cfg.marks || {}; v.px = v.s * base; v.px0 = v.s0 * base; v.fast = v.moving = true;
     const evs = Ev && (cfg.events || []).length, evOn = Ev && (evs || (cfg.tower && cfg.tower !== 'standing')), Pz = evOn ? Ev.pose(cfg, tq) : null, kit = Pz && (Pz.gone || Pz.draw) ? towerKit(cfg, bmp) : null;
     v.pic = Pz && Pz.gone && kit ? kit.gone : bmp; v.B = bigRoom(v.pic, v.s0 * base * 1.01);
-    const flash = t => Math.max(flashAt(cfg, t).e, evs ? Ev.light(cfg, t).flash : 0), L = lampsAt(cfg, M, tq, evs ? Ev.light(cfg, tq) : null);
+    const L = lampsAt(cfg, M, tq, evs ? Ev.light(cfg, tq) : null);
     const EL = evs ? Ev.light(cfg, tq) : null;
-    return { v, M, lamps: L.lamps, room: L.room, pw: EL ? 1 - cl(EL.roomOff, 0, 1) * 0.8 : 1, calm: flash(tq) <= 0.01 && flash(tq + 1 / QH - 1e-4) <= 0.01, tq };
+    return { v, M, lamps: L.lamps, room: L.room, pw: EL ? 1 - cl(EL.roomOff, 0, 1) * 0.8 : 1, tq };
   }
   function stillPart(E, cfg, T0) {
     const g = E.g, S = E.S, v = S.v, M = S.M, L = loopOf(cfg), w = WX[cfg.weather] || WX.rain; g.setTransform(T0.a * v.s, 0, 0, T0.d * v.s, T0.a * v.ox + T0.e, T0.d * v.oy + T0.f); g.globalAlpha = 1; g.imageSmoothingQuality = 'low';
     if (E.step === 0) g.drawImage(v.B.c, 0, 0, v.iw, v.ih);   // (the room covers the frame, so what was kept here before is painted over)
-    else if (E.step === 1) { const R = S.calm && M.glass ? roomBits(cfg, v, v.pic) : null; if (R) { g.save(); pathOf(g, M.glass.map(m => P(m, v))); g.clip(); if (cfg.clouds !== false) clouds(g, R, pmod(S.tq, L), L, { e: 0 }, v); if (w.snow) snowLying(g, cfg, M, v, R, cl(+cfg.rain, 0, 2)); g.restore(); } }
+    else if (E.step === 1) { const R = w.snow && M.glass ? roomBits(cfg, v, v.pic) : null; if (R) { g.save(); pathOf(g, M.glass.map(m => P(m, v))); g.clip(); snowLying(g, cfg, M, v, R, cl(+cfg.rain, 0, 2), 1); g.restore(); } }
     else if (E.step === 2) { if (cfg.sway !== false) drawPlants(g, v.B, M, v, S.tq, L); if (cfg.neon !== false && !(cfg.neon && cfg.neon.on === false)) drawNeon(g, cfg, v, S.tq, L, S.room); drawLight(g, cfg, M, v, S.tq, S.lamps, { e: 0 }, S.room, false);
       const dth = Dc && M.glass ? Dc.themeOf(cfg) : null, wa = dth && Dc.wash(dth); if (wa) windowGlow(g, M.glass.map(m => P(m, v)), v, wa.slice(0, 3), wa[3] * S.pw); }   // (the steady tint the decorations' bulbs give the room)
     else { /* The wet glass, a picture of its own (it lies over the rain and whatever is happening outside): the mist, and
@@ -321,14 +324,40 @@ const Studio = (() => {
     E.step++; try { g.getImageData(0, 0, 1, 1); } catch (e) { }   // a canvas only paints when it is read: read now, or all three parts would be painted in the frame that first lays the picture down
   }
   // The kept picture for this step (made now if it is not there), and a part of the next one's
-  function stillFor(ctx, cfg, bmp, sig, W, H, T0, base, tq) {
+  function stillFor(ctx, cfg, bmp, sig, W, H, T0, base, tq, ahead) {
     const cw = ctx.canvas.width, ch = ctx.canvas.height, idx = Math.round(tq * QH), dev = cw + 'x' + ch + ':' + [T0.a, T0.d, T0.e, T0.f].map(x => Math.round(x * 1e4)).join(',') + ':' + sig;
-    const want = (i, all, keep) => { const S = stillAt(cfg, bmp, W, H, base, i / QH); if (!bmpIds.has(S.v.pic)) bmpIds.set(S.v.pic, ++bmpN); const key = [i, bmpIds.get(S.v.pic), S.v.B.k, S.v.B.c.width, S.calm ? 1 : 0, dev].join('|'); let E = BOT.find(e => e.key === key);
+    const want = (i, all, keep) => { const S = stillAt(cfg, bmp, W, H, base, i / QH); if (!bmpIds.has(S.v.pic)) bmpIds.set(S.v.pic, ++bmpN); const key = [i, bmpIds.get(S.v.pic), S.v.B.k, S.v.B.c.width, dev].join('|'); let E = BOT.find(e => e.key === key);
       if (!E) { if (BOT.length < 3) BOT.push(E = { used: 0 }); else E = BOT.reduce((a, b) => (b !== keep && (a === keep || b.used < a.used) ? b : a)); if (!E.c || E.c.width !== cw || E.c.height !== ch) { E.c = mk(cw, ch); E.g = E.c.getContext('2d', { willReadFrequently: true }); } E.key = key; E.step = 0; E.idx = i; E.dev = dev; }
-      E.S = S; if (E.step < 4) do stillPart(E, cfg, T0); while (all && E.step < 4); return E; };
-    const E = want(idx, true, null); E.used = ++botN; mark('still part: made', null);
-    if (!(E.nx && E.nx.idx === idx + 1 && E.nx.dev === dev && E.nx.step === 4)) { E.nx = want(idx + 1, false, E); E.nx.used = botN; mark('still part: the next, made ahead', null); }
+      E.S = S; let n = all; while (n-- > 0 && E.step < 4) stillPart(E, cfg, T0); return E; };
+    const E = want(idx, 4, null); E.used = ++botN; mark('still part: made', null);
+    if (ahead && !(E.nx && E.nx.idx === idx + 1 && E.nx.dev === dev && E.nx.step === 4)) { E.nx = want(idx + 1, ahead, E); E.nx.used = botN; mark('still part: the next, made ahead', null); }
     return E;
+  }
+
+  /* ---------- Getting ready ahead (the speed programme) ----------
+     The first time something happens outside, the pictures it needs were made there and then: the block cut out of
+     the room and the view behind it, the smoke and flames, the pile of rubble. The plane's first run through stopped
+     for a twentieth of a second at the hit and again as the block came down. While the preview is resting (paused, with
+     nothing drawn for a quarter of a second) each outside event in the clip is drawn once at sixteen moments along its
+     length, out of sight and without him, in the browser's idle time, so everything is made before Play. Nothing is
+     done while playing or dragging, and nothing in the helpers. ---------- */
+  const WARM = { done: new Set(), q: [], sig: '', sched: false, last: null, c: null };
+  function warmNote(ctx, cfg, W, H, T0) {
+    if (inWorker || typeof requestIdleCallback !== 'function' || DBG.on || DBG.noWarm || !ctx.canvas || !Ev) return;
+    const Lw = WARM.last = { cw: ctx.canvas.width, ch: ctx.canvas.height, T: [T0.a, T0.b, T0.c, T0.d, T0.e, T0.f], W, H, cfg, at: performance.now() };
+    const evs = (cfg.events || []).filter(e => e && Ev.LEN[e.k]), base = [cfg.tower || 'standing', (WX[cfg.weather] || WX.rain).snow ? 's' : '', cfg.room && cfg.room.asset, Lw.cw + 'x' + Lw.ch, Lw.T.map(x => Math.round(x * 1e3)).join(',')].join('|'), sig = base + JSON.stringify(evs);
+    if (sig !== WARM.sig) { WARM.sig = sig; WARM.q = []; const add = (key, ts) => { if (!WARM.done.has(key)) ts.forEach((t, i) => WARM.q.push({ t, key: i === ts.length - 1 ? key : null })); };
+      if (cfg.tower && cfg.tower !== 'standing') add('tower|' + base, [0]);
+      evs.forEach(e => { const st = +e.start || 0, d = Ev.durOf(e), ts = []; for (let i = 0; i < 16; i++) ts.push(st + d * (0.01 + i * 0.065)); ts.push(st + d + 0.3); add(e.k + '|' + base, ts); }); }
+    if (WARM.q.length && !WARM.sched) { WARM.sched = true; requestIdleCallback(warmRun, { timeout: 1500 }); }
+  }
+  function warmRun() {
+    WARM.sched = false; const Lw = WARM.last; if (!Lw || !WARM.q.length) { WARM.c = null; return; }
+    if (performance.now() - Lw.at < 250) { setTimeout(() => { if (!WARM.sched && WARM.q.length) { WARM.sched = true; requestIdleCallback(warmRun, { timeout: 1500 }); } }, 300); return; }   // the preview is busy: later
+    const it = WARM.q.shift(); if (!WARM.c || WARM.c.width !== Lw.cw || WARM.c.height !== Lw.ch) { WARM.c = mk(Lw.cw, Lw.ch); WARM.g = WARM.c.getContext('2d', { willReadFrequently: true }); }
+    const g = WARM.g; try { g.setTransform(Lw.T[0], Lw.T[1], Lw.T[2], Lw.T[3], Lw.T[4], Lw.T[5]); drawAt(g, it.t, it.t, Object.assign({}, Lw.cfg, { avatar: null }), { preview: true, paused: false, dry: true }, Lw.W, Lw.H); g.getImageData(0, 0, 1, 1); } catch (e) { }
+    if (it.key) WARM.done.add(it.key); if (WARM.done.size > 200) WARM.done.clear();
+    if (WARM.q.length) { WARM.sched = true; requestIdleCallback(warmRun, { timeout: 1500 }); } else WARM.c = null;
   }
 
   /* ---------- Drawing ---------- */
@@ -338,7 +367,7 @@ const Studio = (() => {
     const bmp = roomBmp(cfg); ctx.save();
     if (!bmp) { ctx.fillStyle = '#0d1424'; ctx.fillRect(0, 0, W, H); if (look && look.preview) emptyCard(ctx, W, H); drawAvatarAlone(ctx, cfg, tAv, W, H); ctx.restore(); return; }
     // While the preview plays the camera is held for a twelfth of a second at a time (see the still part, above)
-    const moving = !!(look && look.preview && !look.paused), tv = moving ? Math.floor(t * QH + 1e-6) / QH : t;
+    const moving = !!(look && look.preview && (!look.paused || look.scrub)), tv = moving ? Math.floor(t * QH + 1e-6) / QH : t;   // (while the scrubber is dragged too: the frame it is let go on is drawn in full)
     const v = view(cfg, W, H, tv), M = cfg.marks || {}, L = loopOf(cfg), w = WX[cfg.weather] || WX.rain, tl = pmod(t, L);
     const T0 = ctx.getTransform ? ctx.getTransform() : null, base = T0 ? Math.hypot(T0.a, T0.b) || 1 : 1; ctx.transform(v.s, 0, 0, v.s, v.ox, v.oy); ctx.imageSmoothingQuality = 'low'; v.px = v.s * base; v.px0 = v.s0 * base; v.fast = !!(look && look.preview); v.moving = moving;
     // What is going on outside: the state of the flats (the room picture loses the block once it is cut out and moved) and
@@ -346,8 +375,13 @@ const Studio = (() => {
     const evOn = Ev && ((cfg.events || []).length || (cfg.tower && cfg.tower !== 'standing')), Pz = evOn ? Ev.pose(cfg, t) : null, kit = Pz && (Pz.gone || Pz.draw) ? towerKit(cfg, bmp) : null;
     v.Pz = Pz; v.kit = kit; v.pic = Pz && Pz.gone && kit ? kit.gone : bmp; v.EL = Ev && (cfg.events || []).length ? Ev.light(cfg, t) : null;
     mark(null, ctx); const B = bigRoom(v.pic, v.s0 * base * 1.01); v.B = B;
-    const still = moving && !DBG.noStill && T0 && Math.abs(T0.b) < 1e-6 && Math.abs(T0.c) < 1e-6 && T0.a > 0 && T0.d > 0 && ctx.canvas && ctx.canvas.width * ctx.canvas.height <= 2600000 ? stillFor(ctx, cfg, bmp, sigOf(cfg), W, H, T0, base, tv) : null;
-    if (still) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(still.c, 0, 0); ctx.restore(); v.skyKept = still.S.calm; v.top = still.top; v.maps = { ctx, cw: ctx.canvas.width, ch: ctx.canvas.height, T0, dev: still.dev, v0: () => view(cfg, W, H, 0) }; mark('still part: laid down', ctx); }
+    const kept = moving && !look.thumb && !look.dry;   // not for the timeline's little pictures, nor for getting ready ahead (below)
+    v.him = kept && cfg.avatar ? himPlan(cfg, v, tAv) : null; if (kept) HIM.frame++;
+    // the next step of the still part: a part a frame; but when he is made afresh only every other frame, two parts on the frames that only lay him on and none on the others
+    const parts = !v.him || HIM.frame - HIM.kept > 2 ? 1 : v.him.reuse ? 2 : 0;
+    const still = kept && !DBG.noStill && T0 && Math.abs(T0.b) < 1e-6 && Math.abs(T0.c) < 1e-6 && T0.a > 0 && T0.d > 0 && ctx.canvas && ctx.canvas.width * ctx.canvas.height <= 2600000 ? stillFor(ctx, cfg, bmp, sigOf(cfg), W, H, T0, base, tv, look.scrub ? 0 : parts) : null;
+    if (look && look.preview && !look.thumb && !look.dry && T0) warmNote(ctx, cfg, W, H, T0);
+    if (still) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(still.c, 0, 0); ctx.restore(); v.kept = true; v.top = still.top; v.maps = { ctx, cw: ctx.canvas.width, ch: ctx.canvas.height, T0, dev: still.dev, v0: () => view(cfg, W, H, 0) }; mark('still part: laid down', ctx); }
     else { ctx.drawImage(B.c, 0, 0, v.iw, v.ih); mark('room', ctx); }
     let fl = flashAt(cfg, t); if (v.EL && v.EL.flash > fl.e) fl = { e: v.EL.flash, best: null };
     const { lamps, room } = lampsAt(cfg, M, t, v.EL);
@@ -385,8 +419,8 @@ const Studio = (() => {
     const Q = M.glass.map(m => P(m, v)), R = roomBits(cfg, v, v.pic); if (!R) return; const amt = cl(+cfg.rain, 0, 2), fall = amt * (v.EL ? v.EL.rainK : 1);
     let X = null; if (v.Pz) { const tm = towerMarks(cfg), T = towerGeo(tm.t1, v) || guessTower(Q), R0 = w.snow && v.kit && v.pic !== roomBmp(cfg) ? roomBits(cfg, v, roomBmp(cfg)) : null; X = { snowT: R0 ? { c: snowCover(roomBmp(cfg), R0, Q, []), R: R0, a: cl(0.55 + 0.35 * Math.max(0.3, amt), 0, 1) } : null, snowy: !!w.snow, ctx, cfg, t, v, S: v.iw / 1920, L, Q, R, T, T2: towerGeo(tm.t2, v) || T, kit: v.kit, pose: v.Pz, squid: typeof Layers !== 'undefined' && Layers.assets['studio-squid'] ? Layers.assets['studio-squid'].bmp : null, road: (M.road || []).map(m => P(m, v)), spots: tm.spots }; v.tbox = (v.Pz.gone || v.Pz.draw) ? [T.x0 - 3, T.top - 40, T.x1 + 3, T.base + 3] : null; } else v.tbox = null;
     ctx.save(); pathOf(ctx, Q); ctx.clip();
-    mark('window', ctx); if (cfg.clouds !== false && !v.skyKept) clouds(ctx, R, tl, L, fl, v); mark('clouds', ctx);
-    if (w.snow && !v.skyKept) snowLying(ctx, cfg, M, v, R, amt);
+    mark('window', ctx); if (cfg.clouds !== false) clouds(ctx, R, tl, L, fl, v); mark('clouds', ctx);
+    if (w.snow) snowLying(ctx, cfg, M, v, R, amt, v.kept ? 2 : 0);
     mark('snow lying', ctx); if (cfg.outside !== false) outside(ctx, cfg, M, v, t, L, fl); mark('lights outside', ctx);
     { const dth = Dc && Dc.themeOf(cfg); if (dth) Dc.outsidePass(ctx, dth, { t, L, R, Q }); }
     // A power cut: every light out there goes off
@@ -426,7 +460,9 @@ const Studio = (() => {
     if (!c) { if (Object.keys(R.mf).length > 6) R.mf = {}; c = R.mf[key] = mk(R.mist.width, R.mist.height); const g = c.getContext('2d'); if (mfa) { g.globalAlpha = mfa; g.drawImage(R.mist, 0, 0); g.globalAlpha = 1; } if (w.fog) { const gr = g.createLinearGradient(0, c.height * 0.55, 0, c.height); gr.addColorStop(0, 'rgba(150,165,200,0)'); gr.addColorStop(1, `rgba(150,165,200,${0.07 * w.fog})`); g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height); } }
     ctx.drawImage(c, R.x0, R.y0, R.w, R.h); }
   // Snow lying on the roofs, ledges and ground out there, and the cold cast it gives the view
-  function snowLying(ctx, cfg, M, v, R, amt) { const sc = snowCover(v.pic, R, M.glass.map(m => P(m, v)), (M.ground || (hasBuiltin && cfg.room && cfg.room.asset === BUILTIN ? STUDIO_MARKS.ground : null) || []).map(poly => poly.map(m => P(m, v)))); ctx.save(); ctx.globalAlpha = cl(0.55 + 0.35 * Math.max(0.3, amt), 0, 1); ctx.drawImage(sc, R.x0, R.y0, R.w, R.h); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(70,80,105,0.18)'; ctx.fillRect(R.x0, R.y0, R.w, R.h); ctx.restore(); }
+  // (part: 0 both; 1 the snow alone, which the kept still part holds; 2 the cold cast alone, laid over the clouds each frame)
+  function snowLying(ctx, cfg, M, v, R, amt, part) { ctx.save(); if (part !== 2) { const sc = snowCover(v.pic, R, M.glass.map(m => P(m, v)), (M.ground || (hasBuiltin && cfg.room && cfg.room.asset === BUILTIN ? STUDIO_MARKS.ground : null) || []).map(poly => poly.map(m => P(m, v)))); ctx.globalAlpha = cl(0.55 + 0.35 * Math.max(0.3, amt), 0, 1); ctx.drawImage(sc, R.x0, R.y0, R.w, R.h); }
+    if (part !== 1) { ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(70,80,105,0.18)'; ctx.fillRect(R.x0, R.y0, R.w, R.h); } ctx.restore(); }
   function outside(ctx, cfg, M, v, t, L, fl) {
     // Flats: a few lights go off for a while and come back, the odd telly flickers blue
     const tb = v.tbox, pc = v.EL ? 1 - cl(v.EL.out, 0, 1) : 1;
@@ -519,7 +555,7 @@ const Studio = (() => {
 
   // Plants sway: thin strips of the picture slide a touch, more the further from where the plant is fixed
   function drawPlants(ctx, B, M, v, t, L) {
-    (M.plants || []).forEach((m, i) => { const x0 = m[0] * v.iw, y0 = m[1] * v.ih, x1 = m[2] * v.iw, y1 = m[3] * v.ih, top = m[4] !== 'bottom', h = y1 - y0, step = 5, amp = (top ? 2.2 : 1.6) * v.iw / 1672;
+    (M.plants || []).forEach((m, i) => { const x0 = m[0] * v.iw, y0 = m[1] * v.ih, x1 = m[2] * v.iw, y1 = m[3] * v.ih, top = m[4] !== 'bottom', h = y1 - y0, step = v.moving ? Math.max(5, 6 / (v.px || 1)) : 5,   /* (playing: strips about six screen pixels deep; neighbours differ by a tenth of a pixel either way) */ amp = (top ? 2.2 : 1.6) * v.iw / 1672;
       const sw = wob(t, L, 500 + i, [2, 3, 5]); if (h < 4 || x1 - x0 < 4) return;
       // A plant in front of the window is left still: moving it would wipe the rain or snow off the glass behind it
       if (M.glass) { const G = M.glass.map(q => P(q, v)), gx0 = Math.min(...G.map(p => p[0])), gx1 = Math.max(...G.map(p => p[0])), gy0 = Math.min(...G.map(p => p[1])), gy1 = Math.max(...G.map(p => p[1])); if (x1 > gx0 && x0 < gx1 && y1 > gy0 && y0 < gy1) return; }
@@ -644,13 +680,24 @@ const Studio = (() => {
       ctx.rect(dx + (xa - 2 - sx0) * fx, dy + (y - (y === y0 ? 2 : 0) - sy0) * fy, (xz - xa + 5) * fx, (ye - y + 1 + (y === y0 ? 2 : 0) + (ye === y1 ? 2 : 0)) * fy); }
     ctx.clip();
   }
+  /* When drawing and lighting him is a heavy part of a frame (over 5 ms: his laptop, not a fast desktop), the playing
+     preview makes his picture afresh thirty times a second and lays the same picture on for the frame between: the room,
+     the rain and whatever is happening outside still move sixty times a second, and the frame that only lays him on
+     has time to spare, which is when the next step of the still part is painted. A video avatar's pictures are thirty a
+     second to begin with, so its lit picture is always kept for the frame between. Nothing of this in paused frames
+     or exports. */
+  const HIM = { key: '', B: null, wall: false, ema: 0, n: 0, half: false, kept: 0, frame: 0 };
+  function himPlan(cfg, v, tAv) { const A = cfg.avatar; if (!A) return null; const isChar = A.kind === 'char', tq = v.moving && (HIM.half || !isChar) ? Math.floor(tAv * 30 + 1e-6) / 30 : tAv;
+    const key = [A.kind || '', A.id || '', tq.toFixed(4), Math.round((v.px0 || 0) * 1e4), v.iw, v.ih, A.x, A.y, A.h, A.mirror ? 1 : 0, A.grade, A.warm, A.cool, isChar && typeof Character !== 'undefined' ? Character.ticks : typeof Media !== 'undefined' ? Media.tick : 0].join('|');
+    return { tq, key, reuse: v.moving && key === HIM.key && !!HIM.B }; }
   function drawAvatar(ctx, cfg, v, tAv, lamps, fl, room, M) {
-    const A = cfg.avatar; if (!A) return; const R = avatarRect(cfg, v); if (!R) return; const isChar = A.kind === 'char';
+    const A = cfg.avatar; if (!A) return; const R = avatarRect(cfg, v); if (!R) return; const isChar = A.kind === 'char', plan = v.him || null, reuse = !!(plan && plan.reuse); if (plan) tAv = plan.tq;
     const fr = isChar ? null : typeof Media !== 'undefined' ? Media.frame(A.id, cl(tAv, 0, 1e6)) : null; if (!fr && !isChar) return;
     const kx = R.w / R.fw, ky = R.h / R.fh, bx = R.x + R.box[0] * kx, by = R.y + R.box[1] * ky, bw = (R.box[2] - R.box[0]) * kx, bh = (R.box[3] - R.box[1]) * ky, flip = !!A.mirror, fast = !!v.fast;
     // Work at the size it appears on screen so the extra passes stay cheap (in the preview the size the room is at its closest, so his picture is not made again as the camera breathes in and out)
     const px = fast ? v.px0 || v.px || v.s : v.px || v.s, sc = Math.min(1, 1100 / Math.max(1, bh * px)) * (v.moving ? 0.6 : 1),   /* while the preview plays he is lit at a little over half the size; paused and in exports, full */ cw = Math.max(2, bw * px * sc), ch = Math.max(2, bh * px * sc), a = fast ? bufR('aj', cw, ch) : buf('a', cw, ch), ag = a.getContext('2d');
-    ag.setTransform(1, 0, 0, 1, 0, 0); ag.clearRect(0, 0, a.width, a.height); if (flip) { ag.translate(cw, 0); ag.scale(-1, 1); } if (isChar) { const b = R.box; ag.scale(cw / (b[2] - b[0]), ch / (b[3] - b[1])); ag.translate(-b[0], -b[1]); ag.imageSmoothingQuality = v.moving ? 'low' : 'high';   /* playing, his pictures are already within a sixteenth of the size they are drawn at: the plain resize is the same picture */ Character.drawRig(ag, charCfg(), cl(tAv, 0, 1e6)); } else ag.drawImage(fr, 0, 0, cw, ch); ag.setTransform(1, 0, 0, 1, 0, 0); mark('him: drawn', ag);
+    const t0 = plan ? performance.now() : 0;
+    if (!reuse) { ag.setTransform(1, 0, 0, 1, 0, 0); ag.clearRect(0, 0, a.width, a.height); if (flip) { ag.translate(cw, 0); ag.scale(-1, 1); } if (isChar) { const b = R.box; ag.scale(cw / (b[2] - b[0]), ch / (b[3] - b[1])); ag.translate(-b[0], -b[1]); ag.imageSmoothingQuality = v.moving ? 'low' : 'high';   /* playing, his pictures are already within a sixteenth of the size they are drawn at: the plain resize is the same picture */ Character.drawRig(ag, charCfg(), cl(tAv, 0, 1e6)); } else ag.drawImage(fr, 0, 0, cw, ch); ag.setTransform(1, 0, 0, 1, 0, 0); mark('him: drawn', ag); }
     const grade = cl(A.grade == null ? 0.6 : +A.grade, 0, 1), warm = cl(A.warm == null ? 0.5 : +A.warm, 0, 1), cool = cl(A.cool == null ? 0.45 : +A.cool, 0, 1), shadow = cl(A.shadow == null ? 0.5 : +A.shadow, 0, 1);
     const lampAvg = lamps.length ? lamps.reduce((s, x) => s + Math.min(1.2, x.f), 0) / lamps.length : 1, dim = Math.min(room, lerp(1, lampAvg, 0.6));
     /* The lights on him, as a list, in the order they are laid on: rims (a thin edge of colour on the side facing a light:
@@ -686,11 +733,16 @@ const Studio = (() => {
     const wallAt = () => { const ox = -wdir[0] * bw * 0.11, oy = -wdir[1] * bh * 0.06 - bh * 0.01; return [bx + ox - bw * 0.02, by + oy - bh * 0.02, bw * 1.04, bh * 1.04, cl(0.7 * se, 0, 0.7)]; };
     const floor = () => { if (shadow > 0) { ctx.save(); const cx = bx + bw / 2, cy = by + bh * 0.985, g = ctx.createRadialGradient(cx, cy, 0, cx, cy, bw * 0.6); g.addColorStop(0, `rgba(0,0,0,${0.55 * shadow})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.translate(cx, cy); ctx.scale(1, 0.16); ctx.translate(-cx, -cy); ctx.fillStyle = g; ctx.fillRect(cx - bw * 0.6, cy - bw * 0.6, bw * 1.2, bw * 1.2); ctx.restore(); } };   // a soft shadow on the floor under the desk
     if (fast) {
-      let sb = null; if (wall) { sb = buf('shj', a.width, a.height); const sg = sb.getContext('2d'); sg.setTransform(1, 0, 0, 1, 0, 0); sg.globalCompositeOperation = 'copy'; sg.drawImage(a, 0, 0); sg.globalCompositeOperation = 'source-atop'; sg.fillStyle = 'rgb(3,5,14)'; sg.fillRect(0, 0, a.width, a.height); sg.globalCompositeOperation = 'source-over'; }   // his outline, dark, for the shadow on the wall (taken before he is lit)
-      const B = litPass(a, ag, { grade: gradeO, rims: rims.filter(r => r[3] > 0.01), fills, washes }); mark('him: lit', ag); if (DBG.grab) DBG.shot = ag.getImageData(0, 0, a.width, a.height); if (!B) return;
+      let sb = null, B = null;
+      if (reuse) { B = HIM.B; sb = wall && HIM.wall ? buf('shj', a.width, a.height) : null; HIM.kept = HIM.frame; }
+      else { if (wall) { sb = buf('shj', a.width, a.height); const sg = sb.getContext('2d'); sg.setTransform(1, 0, 0, 1, 0, 0); sg.globalCompositeOperation = 'copy'; sg.drawImage(a, 0, 0); sg.globalCompositeOperation = 'source-atop'; sg.fillStyle = 'rgb(3,5,14)'; sg.fillRect(0, 0, a.width, a.height); sg.globalCompositeOperation = 'source-over'; }   // his outline, dark, for the shadow on the wall (taken before he is lit)
+      B = litPass(a, ag, { grade: gradeO, rims: rims.filter(r => r[3] > 0.01), fills, washes }); mark('him: lit', ag); if (DBG.grab) DBG.shot = ag.getImageData(0, 0, a.width, a.height);
+        if (plan) { HIM.key = B ? plan.key : ''; HIM.B = B ? { x0: B.x0, y0: B.y0, x1: B.x1, y1: B.y1, ra: B.ra.slice(), rz: B.rz.slice() } : null; HIM.wall = !!sb;
+          if (v.moving && isChar && !DBG.on) { const ms = performance.now() - t0; HIM.ema = HIM.n++ < 6 ? ms : HIM.ema * 0.9 + ms * 0.1; if (HIM.n > 12) { if (!HIM.half && HIM.ema > 5) HIM.half = true; else if (HIM.half && HIM.ema < 3.3) HIM.half = false; } } } }
+      if (!B) return;
       // only the part of the picture he is in is laid on (the rest is empty, and laying on empty picture costs as much as full)
       const sx = Math.max(0, B.x0 - 2), sy = Math.max(0, B.y0 - 2), sw = Math.min(a.width, B.x1 + 3) - sx, sh = Math.min(a.height, B.y1 + 3) - sy;
-      if (wall) { const W4 = wallAt(), fx = W4[2] / cw, fy = W4[3] / ch; ctx.save(); bandClip(ctx, B, 0, 0, fx, fy, W4[0], W4[1]); ctx.globalAlpha = W4[4]; if (v.moving) ctx.imageSmoothingEnabled = false;   /* playing: a flat dark shape behind him for the length of a flash, laid on without smoothing (a quarter of the cost) */ ctx.drawImage(sb, sx, sy, sw, sh, W4[0] + sx * fx, W4[1] + sy * fy, sw * fx, sh * fy); ctx.restore(); mark('him: shadow on the wall', ctx); }
+      if (wall && sb) { const W4 = wallAt(), fx = W4[2] / cw, fy = W4[3] / ch; ctx.save(); bandClip(ctx, B, 0, 0, fx, fy, W4[0], W4[1]); ctx.globalAlpha = W4[4]; if (v.moving) ctx.imageSmoothingEnabled = false;   /* playing: a flat dark shape behind him for the length of a flash, laid on without smoothing (a quarter of the cost) */ ctx.drawImage(sb, sx, sy, sw, sh, W4[0] + sx * fx, W4[1] + sy * fy, sw * fx, sh * fy); ctx.restore(); mark('him: shadow on the wall', ctx); }
       floor(); const fx = bw / cw, fy = bh / ch; ctx.save(); bandClip(ctx, B, 0, 0, fx, fy, bx, by); ctx.drawImage(a, sx, sy, sw, sh, bx + sx * fx, by + sy * fy, sw * fx, sh * fy); ctx.restore(); mark('him: laid on', ctx); return;
     }
     // Exports: the same lights with the canvas's own tools. Match the room: darker and a touch warmer in the shadows, then the edges catch the lamps and the window
@@ -1161,5 +1213,5 @@ const Studio = (() => {
   const workerData = cfg => { if (!mainThread(cfg) || typeof Character === 'undefined' || !Character.workerData) return null; const c = charCfg(); const d = c && Character.workerData(c); return d ? { char: c, data: d } : null; };
   const adoptWorker = x => { if (!x) return; hooks.char = () => x.char; Character.adoptWorker(x.data); };
   async function prepare(cfg) { if (cfg && cfg.avatar && cfg.avatar.kind === 'char' && typeof Character !== 'undefined') { const cc = charCfg(); if (cc) await Character.prepare(cc); } }
-  return { id: 'studio', name: 'Studio', mainThread, workerData, adoptWorker, prepare, ready, BUILTIN, editor, hooks, soundData, wav, form: (root, cfg, changed) => panel(root, cfg, changed, null, null), defaults, duration, draw, drawAt, mediaFor, mediaAt, mediaAtAv, needsMap, blurHint, view, flashAt, flashTimes, lampLevel, loopOf, WEATHER, WX, STINGS, NAMES, modOf, avatarRect, roomBmp, detect, _dbg: DBG, _internals: { hash, rng, wob, pmod, sm, mk, P, onGlass, litPass, dbg: () => ({ cloud: cloudBuf.c, rooms: roomCache }) } };
+  return { id: 'studio', name: 'Studio', liveFirst: true, mainThread, workerData, adoptWorker, prepare, ready, BUILTIN, editor, hooks, soundData, wav, form: (root, cfg, changed) => panel(root, cfg, changed, null, null), defaults, duration, draw, drawAt, mediaFor, mediaAt, mediaAtAv, needsMap, blurHint, view, flashAt, flashTimes, lampLevel, loopOf, WEATHER, WX, STINGS, NAMES, modOf, avatarRect, roomBmp, detect, _dbg: DBG, _internals: { hash, rng, wob, pmod, sm, mk, P, onGlass, litPass, dbg: () => ({ cloud: cloudBuf.c, rooms: roomCache }) } };
 })();
