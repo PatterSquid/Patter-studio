@@ -645,9 +645,12 @@ keep the rest.
   change inside that step is painted once into a kept picture the size of the preview and laid down with a plain copy
   (0.3 ms against 2.5 for the resized room): the room, snow lying, plants, the sign, the lamps, the decorations' steady
   light; and over the window the wet glass (mist and every bead that sits still through the step) and the decorations'
-  kept lights. The next step's picture is painted ahead a part a frame (four parts), each part made to paint at once
-  (`getImageData` of one pixel: **a canvas only paints when it is read, so a kept picture built ahead and not read lands
-  its whole cost on the frame that first uses it**). Used only with a level frame up to 2.6 million pixels.
+  kept lights. The next step's picture is painted ahead in four parts, as many with each picture as it takes to be done
+  when the step comes (`left` in `stillFor`, `STEPT`: one a picture at sixty a second, two at thirty; a part a picture
+  at thirty left half to be painted in the step's own first picture, which came late every time: pictures held 2, 3, 2,
+  3 refreshes). Each part is made to paint at once (`getImageData` of one pixel: **a canvas only paints when it is read,
+  so a kept picture built ahead and not read lands its whole cost on the frame that first uses it**). Used only with a
+  level frame up to 2.6 million pixels.
 * **Never held**: the clouds (they cross the window in about 20 s: a twelfth of a second is nearly two pixels, seen as
   steps; they are drawn live into a buffer half the size, cut to the sky's height while playing only), rain and snow
   falling, runners on the glass, every outside event, lightning, him.
@@ -674,6 +677,20 @@ keep the rest.
   paused frames, so the Studio sat at half size for good). Tuned against the other tabs with `tests/pacing.py` (a first
   try at 0.85 made Story less even). **The Smooth preview** (`SP.start` in app.js) judges a tab marked `liveFirst` (the
   Studio) by how it plays (`player.beat >= 3`), not by its paused frames: no helpers were started in any run.
+* **Sharpness before the beat, for the Studio only** (`evenFirst` on the module; `LADDER`, `qFloor`, `atSize`, `qLim`,
+  `qRun`, `qHold` in `E.Player`). Sixty soft pictures a second look smoother than thirty sharp ones, and nearly all of
+  a Studio frame is painting, which goes with the picture's size. Its states, best first: sixty a second at full size,
+  at 0.85, at the smallest sixty may go (one preview pixel a screen pixel: 0.67 on his screen, no trade at all on a
+  screen at scale 1); then thirty at full, 0.85, 0.7, 0.55, half. When pictures come late one time in four for two
+  checks running (three in four: one check) and the drawing is a fair share of the beat, it moves in one go to the
+  first state further down that the drawing time says will fit (a step at a time took a slow machine five seconds);
+  from sixty to thirty at no bigger a size (it is put back up from there if there is room); below thirty only by the
+  rule every tab has. Back up a tenth at a time when the next size would fit in a little over half the beat, was not
+  what failed (`qLim`, forgotten after 20 s without a late picture) and nothing is late; back to the quicker beat at
+  the sharpest size that fits it. Every other tab goes through exactly the code it did (checked: Story 92, Newspaper
+  97 in a hundred even on `tests/pacing.py`, as before). The Video tab is not marked: its [ME] parts cost what the
+  Studio tab's do (half a millisecond more) and play at thirty at full size when sixty will not hold. If he finds
+  those less smooth than the Studio tab, mark the Video tab too and check it with `tests/pacing.py`.
 * **Exports**: `tests/studio_same.py` against the published build: every weather, state of the flats, the squid, telly
   and spell are the same to the pixel. What differs, on purpose: the window's light on the floor (`floorLight` shrinks
   with the best resize now: its edge was stepped and lumpy, worst 27 levels where lightning or a glow falls on the
@@ -683,11 +700,16 @@ keep the rest.
   the plane 13.0 to 5.7, many things at once 17.4 to 7.2, Halloween 31.7 to 6.2, Christmas 16.5 to 7.2. His character:
   rain 22.8 to 10.0, the plane in a storm 29.6 to 12.0 (one frame in ten over 43 to 17, worst 80 to 29), many at once
   40.7 to 15.0. A [ME] part in the Video tab with the plane in a storm: 50.8 to 17.4. In the real app with his
-  character at his laptop's preview size (screen scale 1.5): the plane in a storm played at 30 a second both before
-  and after, but before with three stutters (67 to 100 ms) and the preview dropped to a quarter of its pixels
-  (530 by 297), after with none at full size (1061 by 594); at a smaller window (scale 1) rain went from 33 to 58
-  pictures a second. His laptop paints quicker than this sandbox, so expect better there: ask him for the Speed check
-  in the Studio if he still finds it slow.
+  character at his laptop's preview size (`tests/studio_play.py` at screen scale 1.5, each case in a fresh page):
+  rain 29.5 pictures a second (preview dropped to 742 wide) to 55 (742 wide at first, back up to 954 while holding
+  sixty); the plane in a storm 29.5 (530 wide, three to five stutters of 67 to 100 ms at the hit and the collapse) to
+  43.5 (sixty a second on the way in and after at 707 to 742 wide, an even thirty while the block burns at 742 up to
+  954, one stutter as playing starts); many things at once 36 uneven at 530 wide to 34 (sixty at the start, an even
+  thirty through the body at 583 up to 901). Without his character everything here holds sixty at full size. On the
+  slowed stand in (scale 2, processor slowed twice): rain 21.5 (46 in a hundred even) to 27.6 (89), the plane in a
+  storm 21.7 at twenty a second to 28.4 (92). This sandbox is two cores of a 2.1 GHz server with everything drawn in
+  software; his laptop should do better, but that is a guess until he tries it: ask him for the Speed check in the
+  Studio if he still finds it slow.
 * **Tools** (`dev/tests/`): `studio_bench.py OUT.json [width] [preview|export] [cases]` (frame times case by case, first
   run and second; `CHAR=1`, `REST=7`, `PORT`), `studio_parts.py CASE [t]` (the Studio's own marks, `Studio._dbg.on`:
   where a frame goes, part by part; `SERIES=1`), `studio_opcost.py CASE [t]` (every painting call timed and charged to
@@ -695,9 +717,12 @@ keep the rest.
   second, the beat, stutters and when, helpers started, the preview's size at the end), `studio_prof.py CASE` (a
   processor profile of the real app playing), `studio_look.py OUT.png CASE [t]` (playing beside exact with the
   difference times 8), `studio_same.py [portA portB]` (exports of two builds), `studio_lit_same.js` and
-  `studio_play_pure.js` (runjs), `studio_pace_clip.py OUT.mp4 [case]` (the before and after clip he was sent: each
-  build's pictures held as long, and drawn as small, as they really were). The old build is served from a worktree of
-  `main` on 8766 with links to `tmp_puppet.puppet`, `tmp_avpng`, `tmp_fonts` in its `dev/`.
+  `studio_play_pure.js` (runjs), `studio_pace_clip.py OUT.mp4 [case] [old build's dev folder]` (the before and after
+  clip he was sent: each build's pictures held as long, and drawn as small, as they really were; it serves the old
+  build's folder itself). `studio_play.py` with `PATTERN=1` prints how many refreshes each picture was held, a line a
+  second, and the preview's widths as they change: read that before trusting an average. The old build is a worktree
+  of `main`, built, with links to `tmp_puppet.puppet`, `tmp_avpng`, `tmp_fonts` in its `dev/` (served on 8766 for the
+  tools that take a port; a background server stops at its two hour limit).
 * **Not done** (next if he wants more): a kept sprite a bead on the glass (the wet glass part is 2.3 ms a step), his
   layers graded once instead of each frame, the room's own textures made before the Studio tab is first opened, the
   puppet's layers that do not move kept between frames.
