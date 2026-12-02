@@ -456,7 +456,7 @@ const Thumb = (() => {
   function draw(g, t, cfg, look, Wd, Hd) { g.fillStyle = '#000'; g.fillRect(0, 0, Wd, Hd); try { const [PW, PH] = dims(cfg), s = Math.min(Wd / PW, Hd / PH), c = FX.mk(PW * s, PH * s); C.render(c.getContext('2d'), cfg, c.width, c.height, { clean: true }); g.drawImage(c, (Wd - c.width) / 2, (Hd - c.height) / 2); } catch (e) { } }
   // how much the editor is holding, in millions of pixels (4 bytes each), for the checks: kept layer pictures, their stages and halos, and the flats
   function held() { const seen = new Set(); let px = 0, fl = 0; const add = c => { if (c && c.width && !seen.has(c)) { seen.add(c); px += c.width * c.height; } };
-    for (const e of W.cache.m.values()) { add(e.art && e.art.cv); const M = e.img; if (M) { [M.a, M.b, M.c, M.d].forEach(add); if (M.f) fl += M.f.length; } for (const h of [e.sh, e.gl]) if (h) { add(h.h && h.h.cv); add(h.r && h.r.cv); } }
+    for (const e of W.cache.m.values()) { add(e.art && e.art.cv); for (const M of [e.img, e.imgLo]) if (M) { [M.a, M.b, M.c, M.d, M.o].forEach(add); if (M.f) fl += M.f.length; } for (const h of [e.sh, e.gl]) if (h) { add(h.h && h.h.cv); add(h.r && h.r.cv); } }
     add(W.cache.bg && W.cache.bg.cv); const layers = px; if (W.flat) { add(W.flat.below); add(W.flat.above); } add(W.pf && W.pf.cv); add(W.pz && W.pz.cv);
     return { sprites: W.cache.m.size, layersMpx: +(layers / 1e6).toFixed(1), flatsMpx: +((px - layers) / 1e6).toFixed(1), distanceMpx: +(fl / 1e6).toFixed(1), megabytes: Math.round((px * 4 + fl * 4) / 1048576) }; }
   const fontsChanged = () => { W.cache = C.makeCache(); W.picTick = (W.picTick || 0) + 1; redraw(); };

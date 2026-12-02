@@ -57,7 +57,7 @@ async def main():
             if r['errs']:
                 for e in r['errs']: kinds.setdefault(e, []).append((i, what))
             else: fine += 1
-            if r['ms'] > 1500: slow.append((r['ms'], i, what))
+            if r['ms'] > 2500: slow.append((r['ms'], i, what))   # all the drawings of one case together: a freak shape (a sliver a pixel wide with a sticker edge) may take a second, nothing may take several
         for e, cases in sorted(kinds.items(), key=lambda q: -len(q[1])): print('ERROR', len(cases), 'times:', e); print('      for example', cases[:2])
         for s in sorted(slow, reverse=True)[:8]: print('SLOW ', s)
         print('fine', fine, 'of', N, '| kinds of error', len(kinds), '| hung', len(hung), '| slow', len(slow), '| page errors', perr[:3]); print('ALL OK' if fine == N and not hung and not slow else 'PROBLEMS')

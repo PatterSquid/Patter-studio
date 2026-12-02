@@ -496,6 +496,13 @@ part and keep the rest.
     (`waitImages` says so). Throwing them away every time made undo a quarter of a second on a busy thumbnail (now about
     60 ms, most of it the app's own). In the editor no kept picture is more than twice the pixels of the thumbnail as
     it shows, three times for a photograph (`opts.pagePx`): only a layer far bigger than the thumbnail is over that.
+  * **A photograph's stages** (`imageArt`): a new colour or look redoes only the colour and lays the picture on its
+    kept sticker edge again; the distances for the edge (`M.f`), the edge alone (`M.o`) and the halos change only with
+    the cut out, the frame and a blur (`M.gK`). They used to be made again for every colour change (a look tile was a
+    fifth of a second). The stages are kept twice, full size (`e.img`) and the half size used while the hand is on it
+    (`e.imgLo`). A click on a look or frame tile shows the quick half size picture at once and the full one when he
+    pauses (`T.changed(true); T.live()`). The YouTube preview is drawn once at its biggest size and made smaller for
+    the rest (five drawings were a quarter of a second).
   * **A canvas only paints when it is read**: time frames with the one pixel read (`W.rec`, the probe in
     `thumb_perf.py`), or the cost lands unseen on a later frame.
 * **Old thumbnails**: `tests/thumb_same.py` draws 22 cases in the published build and this one (every old layout, words,
@@ -512,13 +519,14 @@ part and keep the rest.
   (T put a timeline text layer among the thumbnail's own layers; app.js now lets only undo, redo and ? through), and
   picking a layout while cropping left the crop on a layer that was gone.
 * **Numbers** (ms a frame, median, published to now; here, screen at scale 2): drag the photograph 209 to 6, drag
-  words 208 to 6, resize the photograph 256 to 8, sticker edge slider 239 to 11, brightness 327 to 13, shadow softness
+  words 208 to 6, resize the photograph 256 to 9, sticker edge slider 239 to 11, brightness 327 to 9, shadow softness
   230 to 10, see through 219 to 8, words outline 204 to between 10 and 17, words size 238 to 13, typing 228 to 15; new:
   zoom 8 to 10, pan close up 8, typing on the picture 13 to 18, turning 8 to 10 (the figures move a couple of ms from run
   to run here). The first frame of a gesture is 20 to 45 (the flats being made);
   after a first zoom in, a photograph's close up picture is one frame of about 200 once the hand has rested. Nothing is
   drawn while nothing is touched. Showing a photograph's settings 16 to 9 (the look tiles are kept), undo 250 to about
-  60. It holds 4 to 60 MB of pictures after 500 random actions (`Thumb._held()`). All of it measured here, not on his laptop: if he says
+  60, a look tile 200 to about 40, the YouTube preview 250 to 80. It holds 4 to 80 MB of pictures after 500 random
+  actions (`Thumb._held()`). All of it measured here, not on his laptop: if he says
   something lags, ask what he was doing and time it with `thumb_perf.py`.
 * **Tests** (`dev/tests/`; each needs the build served, and the browser run one or two at a time):
   `thumb_fixtures.py` makes `dev/tmp_thumb/` (his character as a photograph with a cut out, from `tmp_puppet.puppet`:

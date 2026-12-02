@@ -122,13 +122,15 @@ const ThumbCore = (() => {
         if (shr > 0.5) { const f = new Float32Array(W * H); for (let i = 0; i < f.length; i++) f[i] = a[i] < 128 ? 0 : 1e9; FX.edt(f, W, H); for (let i = 0; i < f.length; i++) a[i] *= cl((Math.sqrt(f[i]) - shr) / 1.5, 0, 1); }
         for (let i = 0; i < a.length; i++) d[i * 4 + 3] = d[i * 4 + 3] * a[i] / 255; g.putImageData(im, 0, 0); }
       else g.drawImage(src, sx, sy, cw, ch, 0, 0, W, H);
-      M.aK = aK; M.a = cv; M.bK = M.cK = M.dK = M.fK = null; M.aver = (M.aver || 0) + 1; }
+      M.aK = aK; M.a = cv; M.bK = M.cK = M.dK = M.fK = M.gK = M.oK2 = null; }
     // 2: colour
     const S = FX.settings(L.adj, L.look, L.lookAmt), bK = FX.plain(S) ? '' : JSON.stringify(S);
     if (M.bK !== bK) { if (!bK) M.b = M.a; else { const cv = mk(W, H), g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(M.a, 0, 0); FX.grade(cv, S, px); M.b = cv; } M.bK = bK; M.cK = M.dK = null; }
     // 3: the shape it is framed in
     const cK = F ? F.k + '|' + (+F.r || 0) : '';
-    if (M.cK !== cK) { if (!F) M.c = M.b; else { const cv = mk(W, H), g = cv.getContext('2d'); g.save(); g.translate(W / 2, H / 2); const parts = ThumbShapes.geo({ id: 'frame', shape: F.k, w: W, h: H, r: (+F.r || 0) * px, thick: 0.2, tail: 0.25 }), u = new Path2D(); parts.forEach(q => u.addPath(q)); g.clip(u, parts.eo ? 'evenodd' : 'nonzero'); g.drawImage(M.b, -W / 2, -H / 2); g.restore(); M.c = cv; } M.cK = cK; M.dK = M.fK = null; M.aver = (M.aver || 0) + 1; }
+    if (M.cK !== cK) { if (!F) M.c = M.b; else { const cv = mk(W, H), g = cv.getContext('2d'); g.save(); g.translate(W / 2, H / 2); const parts = ThumbShapes.geo({ id: 'frame', shape: F.k, w: W, h: H, r: (+F.r || 0) * px, thick: 0.2, tail: 0.25 }), u = new Path2D(); parts.forEach(q => u.addPath(q)); g.clip(u, parts.eo ? 'evenodd' : 'nonzero'); g.drawImage(M.b, -W / 2, -H / 2); g.restore(); M.c = cv; } M.cK = cK; M.dK = null;
+      // its outline (for the sticker edge, the shadow and the glow) only changes with the cut out, the frame and a blur: a new colour or look keeps the distances and the halos
+      const gK = aK + '|' + cK + '|' + (S.bl || 0); if (M.gK !== gK) { M.gK = gK; M.fK = M.oK2 = null; M.aver = (M.aver || 0) + 1; } }
     // 4: the sticker edge: everything within its width of the picture, in its colour, behind it. How far every pixel is from
     // the picture's edge is worked out once and kept (it only changes with the crop, the cut out and the frame), with room
     // for the widest edge, so a new width or colour is only a pass over the pixels
@@ -136,13 +138,16 @@ const ThumbCore = (() => {
     if (M.dK !== dK) { if (!on) M.d = M.c; else {
         // zoomed in in the editor the distances are worked out on a smaller copy and the edge enlarged (they are most of a big picture's cost); an export works at
         // full size unless the picture with its room is past six million pixels (twice a whole thumbnail is under five; only a freak shape is over)
-        const q = Math.min(1, Math.sqrt((budget && !exact ? 4e5 : 6e6) / ((W + 120 * px) * (H + 120 * px)))), sw2 = q < 1 ? Math.max(1, Math.round(W * q)) : W, sh2 = q < 1 ? Math.max(1, Math.round(H * q)) : H, qx = sw2 / W, qy = sh2 / H, big = Math.ceil(60 * px * q) + 2, fw = sw2 + big * 2, fh = sh2 + big * 2, fK = aK + '|' + cK + '|' + sw2;
+        const q = Math.min(1, Math.sqrt((budget ? (exact ? 2.5e6 : 4e5) : 6e6) / ((W + 120 * px) * (H + 120 * px)))), sw2 = q < 1 ? Math.max(1, Math.round(W * q)) : W, sh2 = q < 1 ? Math.max(1, Math.round(H * q)) : H, qx = sw2 / W, qy = sh2 / H, big = Math.ceil(60 * px * q) + 2, fw = sw2 + big * 2, fh = sh2 + big * 2, fK = aK + '|' + cK + '|' + sw2;
         if (M.fK !== fK || !M.f) { const t = mk(fw, fh), tg = t.getContext('2d', { willReadFrequently: true }); tg.imageSmoothingQuality = 'high'; tg.drawImage(M.c, big, big, sw2, sh2); const d = tg.getImageData(0, 0, fw, fh).data, a = new Float32Array(fw * fh); for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] >= 128 ? 0 : 1e9; FX.edt(a, fw, fh); for (let i = 0; i < a.length; i++) a[i] = Math.sqrt(a[i]); M.f = a; M.fK = fK; }
-        const Rq = R * Math.min(qx, qy), padq = q < 1 ? Math.ceil(Rq) + 2 : pad, w2 = sw2 + padq * 2, h2 = sh2 + padq * 2, oc = mk(w2, h2), og = oc.getContext('2d', { willReadFrequently: true }), od = og.createImageData(w2, h2), col = FX.hexRgb(O.c || '#ffffff'), o = big - padq, a = M.f, qd = od.data, lim = Rq + 0.5;
-        for (let y = 0; y < h2; y++) { let i = (y + o) * fw + o, j = y * w2 * 4; for (let x = 0; x < w2; x++, i++, j += 4) { const v = lim - a[i]; if (v <= 0) continue; qd[j] = col[0]; qd[j + 1] = col[1]; qd[j + 2] = col[2]; qd[j + 3] = v >= 1 ? 255 : v * 255; } }
-        og.putImageData(od, 0, 0);
-        if (q < 1) { const full = mk(W + pad * 2, H + pad * 2), fg2 = full.getContext('2d', { willReadFrequently: true }); fg2.imageSmoothingQuality = 'high'; fg2.drawImage(oc, 0, 0, w2, h2, pad - padq / qx, pad - padq / qy, w2 / qx, h2 / qy); fg2.drawImage(M.c, pad, pad); M.d = full; }
-        else { og.drawImage(M.c, pad, pad); M.d = oc; } } if (M.oK !== r1(R)) { M.oK = r1(R); M.aver = (M.aver || 0) + 1; } M.dK = dK; M.pad = pad; }
+        // the edge alone is kept too (its width and colour decide it), so a new colour for the picture is only laying the picture on it again
+        const Rq = R * Math.min(qx, qy), padq = q < 1 ? Math.ceil(Rq) + 2 : pad, w2 = sw2 + padq * 2, h2 = sh2 + padq * 2, oK2 = fK + '|' + r1(Rq) + '|' + (O.c || '');
+        if (M.oK2 !== oK2 || !M.o) { const oc = mk(w2, h2), og = oc.getContext('2d', { willReadFrequently: true }), od = og.createImageData(w2, h2), col = FX.hexRgb(O.c || '#ffffff'), o = big - padq, a = M.f, qd = od.data, lim = Rq + 0.5;
+          for (let y = 0; y < h2; y++) { let i = (y + o) * fw + o, j = y * w2 * 4; for (let x = 0; x < w2; x++, i++, j += 4) { const v = lim - a[i]; if (v <= 0) continue; qd[j] = col[0]; qd[j + 1] = col[1]; qd[j + 2] = col[2]; qd[j + 3] = v >= 1 ? 255 : v * 255; } }
+          og.putImageData(od, 0, 0); M.o = oc; M.oK2 = oK2; }
+        const full = mk(W + pad * 2, H + pad * 2), fg2 = full.getContext('2d', { willReadFrequently: true });
+        if (q < 1) { fg2.imageSmoothingQuality = 'high'; fg2.drawImage(M.o, 0, 0, w2, h2, pad - padq / qx, pad - padq / qy, w2 / qx, h2 / qy); } else fg2.drawImage(M.o, 0, 0);
+        fg2.drawImage(M.c, pad, pad); M.d = full; } if (M.oK !== r1(R)) { M.oK = r1(R); M.aver = (M.aver || 0) + 1; } M.dK = dK; M.pad = pad; }
     const P = on ? M.pad : 0; return { cv: M.d, x: -L.w / 2 - P / px, y: -L.h / 2 - P * L.h / H, w: M.d.width / px, h: M.d.height * L.h / H };
   }
 
@@ -160,7 +165,9 @@ const ThumbCore = (() => {
     // in the editor a kept picture is never more than twice the pixels of the thumbnail as it shows (three times for a photograph): only a layer far
     // bigger than the thumbnail is over that, and it is drawn a little soft; an export may use twelve million
     const zm = !!opts.zoom, pp = opts.pagePx || 2.5e6, px = zm ? (L.k === 'image' ? ZOOM_PIC : +L.grit > 0 ? ZOOM_GRIT : ZOOM_VEC) : opts.cache ? Math.min(5e6, Math.max(4e5, 2 * pp)) : 12e6;
-    if (L.k === 'image') { const A = imageArt(L, k, ent.img || (ent.img = {}), half, zm ? px : opts.cache ? Math.min(8e6, Math.max(1e6, 3 * pp)) : 0, !zm); if (A) return A; if (opts.clean) return null; }
+    // a photograph's stages are kept twice: at full size, and at the half size it is made at while the hand is on it, so the second time a slider is
+    // touched or a look is tried the cut out and the distances for its edge are already there at that size (they were made again each time: a tenth of a second)
+    if (L.k === 'image') { const M = half ? (ent.imgLo || (ent.imgLo = {})) : (ent.img || (ent.img = {})), A = imageArt(L, k, M, half, zm ? px : opts.cache ? Math.min(8e6, Math.max(1e6, 3 * pp)) : 0, !zm); if (A) { ent.imgCur = M; return A; } if (opts.clean) return null; }
     const m = L.k === 'text' ? TT.margin(L) : L.k === 'shape' ? (+L.sw || 0) + (+L.depth || 0) * 1.2 + 10 + Math.max(L.w, L.h) * 0.06 : 8;
     const pw = L.w + m * 2, ph = L.h + m * 2; if (!(pw > 0 && ph > 0)) return null; let kk = half ? k / 2 : k; kk = Math.min(kk, 4096 / Math.max(pw, ph), Math.sqrt(px / (pw * ph))); if (!(kk > 0)) return null;
     const cv = mk(Math.ceil(pw * kk / 2) * 2, Math.ceil(ph * kk / 2) * 2), g = cv.getContext('2d'); g.setTransform(kk, 0, 0, kk, cv.width / 2, cv.height / 2);
@@ -247,7 +254,7 @@ const ThumbCore = (() => {
   // a shadow or a glow of a layer's picture, kept with it
   /* A shadow or a glow of a layer's picture, kept with it. It only depends on the picture's outline, not its colours, so
      for a photograph it is kept while its colour or its look is changed (the photograph says when its outline changed). */
-  function haloOf(e, which, colour, soft, double, fast, L) { const A = e.art, ppu = A.cv.width / A.w, shape = L.k === 'image' && e.img && A.cv !== undefined && !A.slot ? 'i' + e.img.aver + '|' + r1(e.w0) + '|' + r1(e.h0) : 'v' + e.ver, key = shape + '|' + colour + '|' + r1(soft); let H = e[which];
+  function haloOf(e, which, colour, soft, double, fast, L) { const A = e.art, ppu = A.cv.width / A.w, Mi = e.imgCur || e.img, shape = L.k === 'image' && Mi && A.cv !== undefined && !A.slot ? 'i' + Mi.aver + (Mi === e.imgLo ? 'h' : '') + '|' + r1(e.w0) + '|' + r1(e.h0) : 'v' + e.ver, key = shape + '|' + colour + '|' + r1(soft); let H = e[which];
     if (!H || H.key !== key || (H.rough && !fast)) { const h = FX.halo(A.cv, colour, Math.max(0.5, soft / 2 * ppu), double, fast ? 0.5 : 0);
       // settled, it is enlarged once to the size it shows (a whole number of pixels round the drawing, the small one laid in
       // at the fraction of a pixel it belongs at), so every frame after lays it on with a plain copy
