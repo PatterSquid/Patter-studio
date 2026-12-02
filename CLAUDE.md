@@ -453,6 +453,13 @@ part and keep the rest.
   lock, delete, How it looks on YouTube), the rail and its drawer on the left (Layouts, Pictures, Text, Shapes, Stickers,
   Draw, Fonts; pressing the open one tucks the drawer away, `W.shut`), the stage, and on the right Edit and Layers tabs
   (`.th-insp`, `.th-layers`). A small bar floats by what is chosen (`.th-float`), the zoom box sits bottom right.
+* **Small things worth knowing**: the floating bar steps aside while Shift is held (it sat on things he wanted to add
+  to what was chosen); a touchpad pinch arrives as Ctrl and a wheel of a few units and gets a bigger step than a mouse
+  wheel's hundred; the box showing where YouTube puts the video's length (`W.safe`, 16:9 only, never exported) is
+  switched from the right click menu on the empty stage and remembered (`patter-thumb-safe`); changing the thumbnail's
+  shape keeps everything's place in proportion and sizes it by the new width (and back again restores it); a comment
+  with `//` in the middle of one of these long lines swallows the rest of the line (it cost a broken build here: use
+  `/* */` or its own line).
 * **State** (`Thumb._W`): `sel` is a LIST of ids now; `view { z, cx, cy }`, `k` (CSS pixels a picture pixel), `ox`, `oy`;
   `edit` (typing), `crop`, `brush`, `pen`; `cache` (kept pictures); `flat`, `pf`, `pz` (flats, below). `tidyModes()` lets
   go of a mode whose layer has gone. Tests use `Thumb._T` (the actions), `_toScr([x, y])`, `_held()`, `_blob`,
