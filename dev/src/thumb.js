@@ -173,7 +173,7 @@ const Thumb = (() => {
     ov.addEventListener('pointerleave', () => { if (W.hover) { W.hover = null; paintOverlay(); } });
     ov.addEventListener('dblclick', ev => { if (W.brush || W.crop || W.pen || W.edit) return; const p = toPic(ev), L = hitLayer(p) || one(); if (!L) return; if (L.lock) return say('That layer is locked: unlock it in Layers to change it.');
       if (L.k === 'image' && !L.asset) { setSel([L.id]); pickPicture(L); } else if (L.k === 'text') { const q = C.local(L, p); startEdit(L, TT.indexAt(meas(), L, q[0] * (L.flipH ? -1 : 1), q[1] * (L.flipV ? -1 : 1)), true); } else if (L.k === 'image') { setSel([L.id]); startCrop(L); } });
-    st.addEventListener('wheel', ev => { if (W.feed) return; ev.preventDefault(); const r = stageBox(); if (ev.ctrlKey || ev.metaKey) { zoomTo(W.view.z * Math.exp(-ev.deltaY * (ev.deltaMode ? 0.05 : 0.0022)), [ev.clientX - r.left, ev.clientY - r.top]); return; }
+    st.addEventListener('wheel', ev => { if (W.feed) return; ev.preventDefault(); const r = stageBox(); if (ev.ctrlKey || ev.metaKey) { zoomTo(W.view.z * Math.exp(-ev.deltaY * (ev.deltaMode ? 0.05 : Math.abs(ev.deltaY) < 40 ? 0.01 : 0.0022)), [ev.clientX - r.left, ev.clientY - r.top]); return; }   // a pinch on a touchpad comes as Ctrl and a wheel of a few units at a time: a bigger step for each than for a mouse wheel's hundred
       if (W.view.z <= 1.001) return; const V = W.view, [PW, PH] = dims(W.cfg), dx = (ev.shiftKey ? ev.deltaY : ev.deltaX) / W.k, dy = (ev.shiftKey ? 0 : ev.deltaY) / W.k; V.cx = cl(V.cx + dx, 0, PW); V.cy = cl(V.cy + dy, 0, PH); viewFor(160); }, { passive: false });
     // pictures dropped from the computer: into an empty slot under the pointer, else a new layer
     st.addEventListener('dragover', ev => { ev.preventDefault(); }); st.addEventListener('drop', ev => { ev.preventDefault(); const f = [...(ev.dataTransfer.files || [])].find(f => /^image\//.test(f.type)); const p = toPic(ev); if (!f) { const id = ev.dataTransfer.getData('text/patter-pic'); if (id) P().usePicture(id, p); return; } const L = hitLayer(p); addPicture(f, L && L.k === 'image' && !L.asset ? L : null, p); });
@@ -371,7 +371,7 @@ const Thumb = (() => {
       if (S.length > 1) it('Group', group, 'Ctrl+G'); if (S.some(q => q.group)) it('Ungroup', ungroup, 'Ctrl+Shift+G');
       it(S.every(q => q.lock) ? 'Unlock' : 'Lock in place', toggleLock, 'Alt+Shift+L'); it('Centre on the thumbnail', () => { align('center'); align('middle'); });
       if (L && L.k === 'image' && L.asset) it('Use as the background', () => toBackground(L)); }
-    else { it('Paste', paste, 'Ctrl+V', !W.clip); it('Add words', () => P().quickText(), 'T'); it('Choose everything', () => setSel(Ls().filter(q => !q.lock && !q.hide).map(q => q.id)), 'Ctrl+A'); if ((W.cfg.bg || {}).k === 'image' && W.cfg.bg.asset) it('Lift the background picture off as a layer', fromBackground); sep(); it(W.grid ? 'Hide the thirds grid' : 'Show the thirds grid', () => { W.grid = !W.grid; redraw(); }); it('Fit the thumbnail to the window', zoomFit, 'Ctrl+0'); }
+    else { it('Paste', paste, 'Ctrl+V', !W.clip); it('Add words', () => P().quickText(), 'T'); it('Choose everything', () => setSel(Ls().filter(q => !q.lock && !q.hide).map(q => q.id)), 'Ctrl+A'); if ((W.cfg.bg || {}).k === 'image' && W.cfg.bg.asset) it('Lift the background picture off as a layer', fromBackground); sep(); it(W.grid ? 'Hide the thirds grid' : 'Show the thirds grid', () => { W.grid = !W.grid; redraw(); }); it(W.safe ? 'Hide where YouTube puts the length' : 'Show where YouTube puts the length', () => { W.safe = !W.safe; try { localStorage.setItem('patter-thumb-safe', W.safe ? '1' : '0'); } catch (e) { } redraw(); }); it('Fit the thumbnail to the window', zoomFit, 'Ctrl+0'); }
     const m = H('div', { className: 'th-menu', role: 'menu' }, ...items); document.body.append(m); W.menu = m; const w = m.offsetWidth, h = m.offsetHeight; m.style.left = Math.max(6, Math.min(x, innerWidth - w - 6)) + 'px'; m.style.top = Math.max(6, Math.min(y, innerHeight - h - 6)) + 'px'; setTimeout(() => document.addEventListener('pointerdown', menuAway, true), 0); }
 
   /* ---------- keys ---------- */
@@ -428,6 +428,7 @@ const Thumb = (() => {
 
   /* ---------- the tab ---------- */
   function form(root0, cfg, changedFn) {
+    if (!W.safeRead) { W.safeRead = true; try { const v = localStorage.getItem('patter-thumb-safe'); if (v === '0') W.safe = false; else if (v === '1') W.safe = true; } catch (e) { } }   // whether the YouTube length box shows is remembered
     const H = UI.H; P().install(T); P().linkFonts(); if (typeof Cutout !== 'undefined') Cutout.hooks.status = t => status(t);
     const fresh = W.cfg !== cfg; W.cfg = cfg; W.changed = changedFn; C.mend(cfg);    // only a damaged thumbnail is changed by this: a good one is left exactly as it is
     W.sel = (Array.isArray(W.sel) ? W.sel : []).filter(id => byId(id)); if (W.brush && !byId(W.brush.id)) W.brush = null; if (W.crop && !byId(W.crop.id)) W.crop = null; if (W.edit) { W.edit = null; clearInterval(blink); } W.pen = null; W.drag = null; closeMenu();
