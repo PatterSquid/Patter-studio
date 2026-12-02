@@ -491,6 +491,11 @@ part and keep the rest.
     `opts.idle`), words and shapes at one pixel a point up to `ZOOM_VEC`. Coming to rest makes one a frame
     (`opts.budget`, `cache.made`), the rest drawn stretched meanwhile. Zoom stops at five times (`ZMAX`). Before this a
     zoom step was 340 ms and up to a second.
+  * **The kept pictures outlive the editor being rebuilt** (undo, redo and coming back to the tab call `form()`): they
+    are found again by what each layer looks like, and thrown away only when a picture had still to be read
+    (`waitImages` says so). Throwing them away every time made undo a quarter of a second on a busy thumbnail (now about
+    60 ms, most of it the app's own). In the editor no kept picture is more than twice the pixels of the thumbnail as
+    it shows, three times for a photograph (`opts.pagePx`): only a layer far bigger than the thumbnail is over that.
   * **A canvas only paints when it is read**: time frames with the one pixel read (`W.rec`, the probe in
     `thumb_perf.py`), or the cost lands unseen on a later frame.
 * **Old thumbnails**: `tests/thumb_same.py` draws 22 cases in the published build and this one (every old layout, words,
@@ -512,8 +517,8 @@ part and keep the rest.
   zoom 8 to 10, pan close up 8, typing on the picture 13 to 18, turning 8 to 10 (the figures move a couple of ms from run
   to run here). The first frame of a gesture is 20 to 45 (the flats being made);
   after a first zoom in, a photograph's close up picture is one frame of about 200 once the hand has rested. Nothing is
-  drawn while nothing is touched. Showing a photograph's settings 16 to 9 (the look tiles are kept). It holds 10 to 40
-  MB of pictures after 900 random actions (`Thumb._held()`). All of it measured here, not on his laptop: if he says
+  drawn while nothing is touched. Showing a photograph's settings 16 to 9 (the look tiles are kept), undo 250 to about
+  60. It holds 4 to 60 MB of pictures after 500 random actions (`Thumb._held()`). All of it measured here, not on his laptop: if he says
   something lags, ask what he was doing and time it with `thumb_perf.py`.
 * **Tests** (`dev/tests/`; each needs the build served, and the browser run one or two at a time):
   `thumb_fixtures.py` makes `dev/tmp_thumb/` (his character as a photograph with a cut out, from `tmp_puppet.puppet`:

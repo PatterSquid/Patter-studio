@@ -187,12 +187,12 @@ const Thumb = (() => {
   function resizeMove(ev, p, D) { const st = stageBox();
     if (D.B.many) { // several: all scale from the corner opposite the one held
       const b = D.box, i = +D.k[1], ax = i === 0 || i === 3 ? b.x1 : b.x0, ay = i < 2 ? b.y1 : b.y0, f = Math.max(0.03, ((p[0] - ax) / (D.p0[0] - ax) + (p[1] - ay) / (D.p0[1] - ay)) / 2); if (!isFinite(f)) return;
-      D.S.forEach((L, j) => { const o = D.o[j]; if (L.lock) return; L.x = r1(ax + (o.x - ax) * f); L.y = r1(ay + (o.y - ay) * f); L.w = r1(o.w * f); L.h = r1(o.h * f); if (L.k === 'text') L.size = r1((o.size || 100) * f); if (o.pw) L.pw = r1(o.pw * f); });
+      D.S.forEach((L, j) => { const o = D.o[j]; if (L.lock) return; L.x = r1(ax + (o.x - ax) * f); L.y = r1(ay + (o.y - ay) * f); L.w = r1(o.w * f); L.h = r1(o.h * f); if (L.k === 'text') L.size = Math.max(6, r1((o.size || 100) * f)); if (o.pw) L.pw = r1(o.pw * f); });
       W.badge = { x: ev.clientX - st.left, y: ev.clientY - st.top, t: Math.round(b.w * f) + ' × ' + Math.round(b.h * f) }; live(); return; }
     const L = D.S[0], o = D.o[0], Lo = Object.assign({}, L, o), q0 = C.local(Lo, D.p0), q = C.local(Lo, p), a = (o.rot || 0) * Math.PI / 180; W.guides = [];
     if (D.k[0] === 'c') { // corners keep the shape, and scale from the opposite corner (Alt: from the middle; Shift on a shape: freely)
       const sx = Math.sign(q0[0]) || 1, sy = Math.sign(q0[1]) || 1, fx = (q[0] * sx + o.w / 2) / o.w, fy = (q[1] * sy + o.h / 2) / o.h, free = ev.shiftKey && L.k === 'shape'; let f = Math.max(0.03, (fx + fy) / 2);
-      if (free) { L.w = r1(Math.max(4, o.w * fx)); L.h = r1(Math.max(4, o.h * fy)); } else { L.w = r1(o.w * f); L.h = r1(o.h * f); if (L.k === 'text') L.size = r1((o.size || 100) * f); if (o.pw) L.pw = r1(o.pw * f); }
+      if (free) { L.w = r1(Math.max(4, o.w * fx)); L.h = r1(Math.max(4, o.h * fy)); } else { L.w = r1(o.w * f); L.h = r1(o.h * f); if (L.k === 'text') L.size = Math.max(6, r1((o.size || 100) * f)); if (o.pw) L.pw = r1(o.pw * f); }
       const dx = sx * (L.w - o.w) / 2, dy = sy * (L.h - o.h) / 2; if (!ev.altKey) { L.x = r1(o.x + dx * Math.cos(a) - dy * Math.sin(a)); L.y = r1(o.y + dx * Math.sin(a) + dy * Math.cos(a)); } else { L.x = o.x; L.y = o.y; } }
     else { const ax = D.k === 'e' || D.k === 'w', s = D.k === 'e' || D.k === 's' ? 1 : -1; let dl = ax ? (q[0] - q0[0]) * s : (q[1] - q0[1]) * s;
       if (!o.rot && !ev.ctrlKey && !ev.metaKey) { // the edge being dragged snaps to the guides
@@ -414,8 +414,9 @@ const Thumb = (() => {
   }
 
   /* ---------- saving ---------- */
+  // the pictures a thumbnail needs; resolves to whether any had still to be read (then pictures drawn without them must be made again)
   async function waitImages() { const ids = new Set(); Ls().forEach(L => { if (L.k === 'image' && L.asset) { ids.add(L.asset); if (L.cut && L.cut.mask) { ids.add(L.cut.mask); ids.add(L.cut.fg); } } }); if (W.cfg.bg && W.cfg.bg.asset) ids.add(W.cfg.bg.asset);
-    await Promise.all([...ids].map(id => CutMedia.bitmap(id).catch(() => null))); }
+    const missing = [...ids].filter(id => !C.bmOf(id)); if (!missing.length) return false; await Promise.all(missing.map(id => CutMedia.bitmap(id).catch(() => null))); return true; }
   async function blobOf(o) {
     await waitImages(); if (typeof FontLib !== 'undefined') { await Promise.all(Ls().filter(L => L && L.k === 'text' && FontLib.has(L.font)).map(L => FontLib.ensure(L.font, L.weight || TT.weightOf(L.font), L.italic))); } try { await document.fonts.ready; } catch (e) { }
     const [PW, PH] = dims(W.cfg), w = Math.round(PW * (o.scale || 1)), h = Math.round(PH * (o.scale || 1)), c = FX.mk(w, h), g = c.getContext('2d');
@@ -441,7 +442,10 @@ const Thumb = (() => {
     wireStage(); wireIme(); P().drawer(); P().panels(); P().layersList(); P().bar();
     if (!W._ro) W._ro = new ResizeObserver(() => redraw()); W._ro.disconnect(); W._ro.observe(W.stage);
     // pictures that are still loading draw when they arrive
-    waitImages().then(() => { W.cache = C.makeCache(); W.picTick = (W.picTick || 0) + 1; redraw(); P().layersList(); }); if (typeof Cutout !== 'undefined') Cutout.check().then(() => { if (!W.brush) P().panels(); }).catch(() => { });
+    /* The kept layer pictures outlive the editor being rebuilt (undo, redo and coming back to the tab rebuild it): they are
+       found again by what each layer looks like. Only when a picture had still to be read are they made again (undo was a
+       quarter of a second on a busy thumbnail while everything was). */
+    waitImages().then(had => { if (had) { W.cache = C.makeCache(); W.picTick = (W.picTick || 0) + 1; redraw(); } P().layersList(); }); if (typeof Cutout !== 'undefined') Cutout.check().then(() => { if (!W.brush) P().panels(); }).catch(() => { });
     if (fresh) W.view = { z: 1, cx: null, cy: null }; redraw();
   }
   function activate(on) { document.body.classList.toggle('thb', !!on); const ws = document.getElementById('thumbWs'); if (ws) ws.hidden = !on; clearTimeout(W.warmT); clearTimeout(W.restT);

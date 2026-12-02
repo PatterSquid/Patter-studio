@@ -103,7 +103,7 @@ const ThumbCore = (() => {
 
   /* A photograph as it is drawn, in stages that are each kept: cropped and cut out (with the edge softened or pulled in),
      then its colour, then the shape it is framed in, then its sticker edge. Moving a slider redoes only from its stage on. */
-  function imageArt(L, k, M, half, budget) {
+  function imageArt(L, k, M, half, budget, exact) {   // budget: the most pixels it may be (0: an export's sixteen million); exact: the sticker edge at full size whatever the budget
     const src = bmOf(L.asset); if (!src) return null; const cut = L.cut && L.cut.on !== false && L.cut.mask ? L.cut : null;
     const m = cut ? bmOf(cut.mask) : null, fg = cut ? bmOf(cut.fg) : null; if (cut && (!m || !fg)) return null;
     const c = L.crop || {}, E2 = L.edge || {}, O = L.outline || {}, F = L.frame && L.frame.k && L.frame.k !== 'none' ? L.frame : null;
@@ -136,7 +136,7 @@ const ThumbCore = (() => {
     if (M.dK !== dK) { if (!on) M.d = M.c; else {
         // zoomed in in the editor the distances are worked out on a smaller copy and the edge enlarged (they are most of a big picture's cost); an export works at
         // full size unless the picture with its room is past six million pixels (twice a whole thumbnail is under five; only a freak shape is over)
-        const q = Math.min(1, Math.sqrt((budget ? 4e5 : 6e6) / ((W + 120 * px) * (H + 120 * px)))), sw2 = q < 1 ? Math.max(1, Math.round(W * q)) : W, sh2 = q < 1 ? Math.max(1, Math.round(H * q)) : H, qx = sw2 / W, qy = sh2 / H, big = Math.ceil(60 * px * q) + 2, fw = sw2 + big * 2, fh = sh2 + big * 2, fK = aK + '|' + cK + '|' + sw2;
+        const q = Math.min(1, Math.sqrt((budget && !exact ? 4e5 : 6e6) / ((W + 120 * px) * (H + 120 * px)))), sw2 = q < 1 ? Math.max(1, Math.round(W * q)) : W, sh2 = q < 1 ? Math.max(1, Math.round(H * q)) : H, qx = sw2 / W, qy = sh2 / H, big = Math.ceil(60 * px * q) + 2, fw = sw2 + big * 2, fh = sh2 + big * 2, fK = aK + '|' + cK + '|' + sw2;
         if (M.fK !== fK || !M.f) { const t = mk(fw, fh), tg = t.getContext('2d', { willReadFrequently: true }); tg.imageSmoothingQuality = 'high'; tg.drawImage(M.c, big, big, sw2, sh2); const d = tg.getImageData(0, 0, fw, fh).data, a = new Float32Array(fw * fh); for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] >= 128 ? 0 : 1e9; FX.edt(a, fw, fh); for (let i = 0; i < a.length; i++) a[i] = Math.sqrt(a[i]); M.f = a; M.fK = fK; }
         const Rq = R * Math.min(qx, qy), padq = q < 1 ? Math.ceil(Rq) + 2 : pad, w2 = sw2 + padq * 2, h2 = sh2 + padq * 2, oc = mk(w2, h2), og = oc.getContext('2d', { willReadFrequently: true }), od = og.createImageData(w2, h2), col = FX.hexRgb(O.c || '#ffffff'), o = big - padq, a = M.f, qd = od.data, lim = Rq + 0.5;
         for (let y = 0; y < h2; y++) { let i = (y + o) * fw + o, j = y * w2 * 4; for (let x = 0; x < w2; x++, i++, j += 4) { const v = lim - a[i]; if (v <= 0) continue; qd[j] = col[0]; qd[j + 1] = col[1]; qd[j + 2] = col[2]; qd[j + 3] = v >= 1 ? 255 : v * 255; } }
@@ -157,8 +157,10 @@ const ThumbCore = (() => {
   const fontTick = () => (typeof E !== 'undefined' ? E.fontVersion || 0 : 0) + '.' + (typeof FontLib !== 'undefined' ? FontLib.version : 0);
   const heavyOf = L => L.k === 'image' ? !!L.asset : +L.grit > 0;
   function makeArt(L, k, ent, opts, half) {
-    const zm = !!opts.zoom, px = zm ? (L.k === 'image' ? ZOOM_PIC : +L.grit > 0 ? ZOOM_GRIT : ZOOM_VEC) : 12e6;
-    if (L.k === 'image') { const A = imageArt(L, k, ent.img || (ent.img = {}), half, zm ? px : 0); if (A) return A; if (opts.clean) return null; }
+    // in the editor a kept picture is never more than twice the pixels of the thumbnail as it shows (three times for a photograph): only a layer far
+    // bigger than the thumbnail is over that, and it is drawn a little soft; an export may use twelve million
+    const zm = !!opts.zoom, pp = opts.pagePx || 2.5e6, px = zm ? (L.k === 'image' ? ZOOM_PIC : +L.grit > 0 ? ZOOM_GRIT : ZOOM_VEC) : opts.cache ? Math.min(5e6, Math.max(4e5, 2 * pp)) : 12e6;
+    if (L.k === 'image') { const A = imageArt(L, k, ent.img || (ent.img = {}), half, zm ? px : opts.cache ? Math.min(8e6, Math.max(1e6, 3 * pp)) : 0, !zm); if (A) return A; if (opts.clean) return null; }
     const m = L.k === 'text' ? TT.margin(L) : L.k === 'shape' ? (+L.sw || 0) + (+L.depth || 0) * 1.2 + 10 + Math.max(L.w, L.h) * 0.06 : 8;
     const pw = L.w + m * 2, ph = L.h + m * 2; if (!(pw > 0 && ph > 0)) return null; let kk = half ? k / 2 : k; kk = Math.min(kk, 4096 / Math.max(pw, ph), Math.sqrt(px / (pw * ph))); if (!(kk > 0)) return null;
     const cv = mk(Math.ceil(pw * kk / 2) * 2, Math.ceil(ph * kk / 2) * 2), g = cv.getContext('2d'); g.setTransform(kk, 0, 0, kk, cv.width / 2, cv.height / 2);
@@ -252,7 +254,7 @@ const ThumbCore = (() => {
       const py = A.cv.height / A.h; H = e[which] = { key, h, rough: !!fast || !!e.lo };
       if (h) { let r = null;
         if (!fast && h.s < 1) { const PX = Math.ceil(h.pad / h.sx), PY = Math.ceil(h.pad / h.sy), w = A.cv.width + PX * 2, hh = A.cv.height + PY * 2;
-          if (w * hh < 7e6) { const big = mk(w, hh), bg = big.getContext('2d'); bg.imageSmoothingQuality = 'high'; bg.drawImage(h.cv, PX - h.pad / h.sx, PY - h.pad / h.sy, h.cv.width / h.sx, h.cv.height / h.sy); H.h = { cv: big, s: 1, sx: 1, sy: 1, pad: PX }; r = { cv: big, x: A.x - PX / ppu, y: A.y - PY / py, w: w / ppu, h: hh / py }; } }
+          if (w * hh < 5e6) { const big = mk(w, hh), bg = big.getContext('2d'); bg.imageSmoothingQuality = 'high'; bg.drawImage(h.cv, PX - h.pad / h.sx, PY - h.pad / h.sy, h.cv.width / h.sx, h.cv.height / h.sy); H.h = { cv: big, s: 1, sx: 1, sy: 1, pad: PX }; r = { cv: big, x: A.x - PX / ppu, y: A.y - PY / py, w: w / ppu, h: hh / py }; } }
         H.r = r || { cv: h.cv, x: A.x - h.pad / (h.sx * ppu), y: A.y - h.pad / (h.sy * py), w: h.cv.width / (h.sx * ppu), h: h.cv.height / (h.sy * py) }; } }
     return H.h ? H.r : null; }
 
@@ -274,7 +276,7 @@ const ThumbCore = (() => {
      none: nothing is kept), fast (see the top), clean (no empty slots), hide (a set of layer ids left out), flatId (a text
      layer drawn straight while it is typed in), clip (false: layers show past the picture's edge). */
   function renderAt(g, cfg, k, ox, oy, opts = {}) {
-    const [PW, PH] = dims(cfg), cache = opts.cache || makeCache(), all = Array.isArray(cfg.layers) ? cfg.layers : [], from = opts.from || 0, to = opts.to == null ? all.length - 1 : opts.to, part = opts.from != null || opts.to != null; if (!part) { cache.tick++; cache.spent = 0; cache.made = 0; cache.now = opts.cache && typeof performance !== 'undefined' ? performance.now() : 0; }
+    const [PW, PH] = dims(cfg), cache = opts.cache || makeCache(), all = Array.isArray(cfg.layers) ? cfg.layers : [], from = opts.from || 0, to = opts.to == null ? all.length - 1 : opts.to, part = opts.from != null || opts.to != null; if (opts.cache && !opts.pagePx) opts = Object.assign({}, opts, { pagePx: PW * PH * k * k }); if (!part) { cache.tick++; cache.spent = 0; cache.made = 0; cache.now = opts.cache && typeof performance !== 'undefined' ? performance.now() : 0; }
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); if (opts.clip !== false) { g.beginPath(); g.rect(ox, oy, PW * k, PH * k); g.clip(); }
     if (!opts.noBg) { g.setTransform(k, 0, 0, k, ox, oy); drawBg(g, cfg, PW, PH, k, cache); }
     /* A layer's picture is made at the very size it shows, so one that is not turned or flipped is laid on with a plain
