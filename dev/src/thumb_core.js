@@ -103,14 +103,14 @@ const ThumbCore = (() => {
 
   /* A photograph as it is drawn, in stages that are each kept: cropped and cut out (with the edge softened or pulled in),
      then its colour, then the shape it is framed in, then its sticker edge. Moving a slider redoes only from its stage on. */
-  function imageArt(L, k, M, half) {
+  function imageArt(L, k, M, half, budget) {
     const src = bmOf(L.asset); if (!src) return null; const cut = L.cut && L.cut.on !== false && L.cut.mask ? L.cut : null;
     const m = cut ? bmOf(cut.mask) : null, fg = cut ? bmOf(cut.fg) : null; if (cut && (!m || !fg)) return null;
     const c = L.crop || {}, E2 = L.edge || {}, O = L.outline || {}, F = L.frame && L.frame.k && L.frame.k !== 'none' ? L.frame : null;
     const sw = src.width, sh = src.height, sx = (c.l || 0) * sw, sy = (c.t || 0) * sh, cw = Math.max(1, sw * (1 - (c.l || 0) - (c.r || 0))), ch = Math.max(1, sh * (1 - (c.t || 0) - (c.b || 0)));
     // made at the very size it shows on the screen (so it is laid on with a plain copy), never past half as big again as the photograph itself
     let tw = Math.min(2880, Math.max(24, Math.round(L.w * k))); if (half) tw = Math.max(24, tw >> 1);
-    const sc = Math.min(1.5, tw / cw), W0 = Math.max(1, Math.round(cw * sc)), H0 = Math.max(1, W0 * L.h / Math.max(1, L.w)), fit = Math.min(1, 8000 / H0, Math.sqrt(16e6 / (W0 * H0)));   // a freak shape (a sliver miles tall) is made smaller, never a canvas too big to make
+    const sc = Math.min(1.5, tw / cw), W0 = Math.max(1, Math.round(cw * sc)), H0 = Math.max(1, W0 * L.h / Math.max(1, L.w)), fit = Math.min(1, 8000 / H0, Math.sqrt((budget || 16e6) / (W0 * H0)));   // a freak shape (a sliver miles tall) is made smaller, never a canvas too big to make
     const W = Math.max(1, Math.round(W0 * fit)), H = Math.max(1, Math.round(H0 * fit)), px = W / Math.max(1, L.w);
     // 1: cropped, cut out
     const fe = cut ? r1(cl(+E2.feather || 0, 0, 100) * px) : 0, shr = cut ? r1(cl(+E2.shrink || 0, 0, 100) * px) : 0, aK = [L.asset, cut && cut.mask, cut && cut.fg, c.l, c.t, c.r, c.b, W, H, fe, shr].join('|');
@@ -133,11 +133,15 @@ const ThumbCore = (() => {
     // the picture's edge is worked out once and kept (it only changes with the crop, the cut out and the frame), with room
     // for the widest edge, so a new width or colour is only a pass over the pixels
     const on = O.on && +O.w > 0, R = on ? cl(+O.w, 0, 60) * px : 0, pad = on ? Math.ceil(R) + 2 : 0, dK = on ? r1(R) + '|' + O.c : '';
-    if (M.dK !== dK) { if (!on) M.d = M.c; else { const big = Math.ceil(60 * px) + 2, fw = W + big * 2, fh = H + big * 2, fK = aK + '|' + cK;
-        if (M.fK !== fK || !M.f) { const t = mk(fw, fh), tg = t.getContext('2d', { willReadFrequently: true }); tg.drawImage(M.c, big, big); const d = tg.getImageData(0, 0, fw, fh).data, a = new Float32Array(fw * fh); for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] >= 128 ? 0 : 1e9; FX.edt(a, fw, fh); for (let i = 0; i < a.length; i++) a[i] = Math.sqrt(a[i]); M.f = a; M.fK = fK; }
-        const w2 = W + pad * 2, h2 = H + pad * 2, oc = mk(w2, h2), og = oc.getContext('2d', { willReadFrequently: true }), od = og.createImageData(w2, h2), col = FX.hexRgb(O.c || '#ffffff'), o = big - pad, a = M.f, q = od.data, lim = R + 0.5;
-        for (let y = 0; y < h2; y++) { let i = (y + o) * fw + o, j = y * w2 * 4; for (let x = 0; x < w2; x++, i++, j += 4) { const v = lim - a[i]; if (v <= 0) continue; q[j] = col[0]; q[j + 1] = col[1]; q[j + 2] = col[2]; q[j + 3] = v >= 1 ? 255 : v * 255; } }
-        og.putImageData(od, 0, 0); og.drawImage(M.c, pad, pad); M.d = oc; } if (M.oK !== r1(R)) { M.oK = r1(R); M.aver = (M.aver || 0) + 1; } M.dK = dK; M.pad = pad; }
+    if (M.dK !== dK) { if (!on) M.d = M.c; else {
+        // zoomed in in the editor the distances are worked out on a smaller copy and the edge enlarged (they are most of a big picture's cost; an export always works at full size)
+        const q = budget ? Math.min(1, Math.sqrt(4e5 / ((W + 120 * px) * (H + 120 * px)))) : 1, sw2 = q < 1 ? Math.max(1, Math.round(W * q)) : W, sh2 = q < 1 ? Math.max(1, Math.round(H * q)) : H, qx = sw2 / W, qy = sh2 / H, big = Math.ceil(60 * px * q) + 2, fw = sw2 + big * 2, fh = sh2 + big * 2, fK = aK + '|' + cK + '|' + sw2;
+        if (M.fK !== fK || !M.f) { const t = mk(fw, fh), tg = t.getContext('2d', { willReadFrequently: true }); tg.imageSmoothingQuality = 'high'; tg.drawImage(M.c, big, big, sw2, sh2); const d = tg.getImageData(0, 0, fw, fh).data, a = new Float32Array(fw * fh); for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] >= 128 ? 0 : 1e9; FX.edt(a, fw, fh); for (let i = 0; i < a.length; i++) a[i] = Math.sqrt(a[i]); M.f = a; M.fK = fK; }
+        const Rq = R * Math.min(qx, qy), padq = q < 1 ? Math.ceil(Rq) + 2 : pad, w2 = sw2 + padq * 2, h2 = sh2 + padq * 2, oc = mk(w2, h2), og = oc.getContext('2d', { willReadFrequently: true }), od = og.createImageData(w2, h2), col = FX.hexRgb(O.c || '#ffffff'), o = big - padq, a = M.f, qd = od.data, lim = Rq + 0.5;
+        for (let y = 0; y < h2; y++) { let i = (y + o) * fw + o, j = y * w2 * 4; for (let x = 0; x < w2; x++, i++, j += 4) { const v = lim - a[i]; if (v <= 0) continue; qd[j] = col[0]; qd[j + 1] = col[1]; qd[j + 2] = col[2]; qd[j + 3] = v >= 1 ? 255 : v * 255; } }
+        og.putImageData(od, 0, 0);
+        if (q < 1) { const full = mk(W + pad * 2, H + pad * 2), fg2 = full.getContext('2d', { willReadFrequently: true }); fg2.imageSmoothingQuality = 'high'; fg2.drawImage(oc, 0, 0, w2, h2, pad - padq / qx, pad - padq / qy, w2 / qx, h2 / qy); fg2.drawImage(M.c, pad, pad); M.d = full; }
+        else { og.drawImage(M.c, pad, pad); M.d = oc; } } if (M.oK !== r1(R)) { M.oK = r1(R); M.aver = (M.aver || 0) + 1; } M.dK = dK; M.pad = pad; }
     const P = on ? M.pad : 0; return { cv: M.d, x: -L.w / 2 - P / px, y: -L.h / 2 - P * L.h / H, w: M.d.width / px, h: M.d.height * L.h / H };
   }
 
@@ -152,9 +156,10 @@ const ThumbCore = (() => {
   const fontTick = () => (typeof E !== 'undefined' ? E.fontVersion || 0 : 0) + '.' + (typeof FontLib !== 'undefined' ? FontLib.version : 0);
   const heavyOf = L => L.k === 'image' ? !!L.asset : +L.grit > 0;
   function makeArt(L, k, ent, opts, half) {
-    if (L.k === 'image') { const A = imageArt(L, k, ent.img || (ent.img = {}), half); if (A) return A; if (opts.clean) return null; }
+    const zm = !!opts.zoom, px = zm ? (L.k === 'image' ? ZOOM_PIC : +L.grit > 0 ? ZOOM_GRIT : ZOOM_VEC) : 12e6;
+    if (L.k === 'image') { const A = imageArt(L, k, ent.img || (ent.img = {}), half, zm ? px : 0); if (A) return A; if (opts.clean) return null; }
     const m = L.k === 'text' ? TT.margin(L) : L.k === 'shape' ? (+L.sw || 0) + (+L.depth || 0) * 1.2 + 10 + Math.max(L.w, L.h) * 0.06 : 8;
-    const pw = L.w + m * 2, ph = L.h + m * 2; if (!(pw > 0 && ph > 0)) return null; let kk = half ? k / 2 : k; kk = Math.min(kk, 4096 / Math.max(pw, ph), Math.sqrt(12e6 / (pw * ph))); if (!(kk > 0)) return null;
+    const pw = L.w + m * 2, ph = L.h + m * 2; if (!(pw > 0 && ph > 0)) return null; let kk = half ? k / 2 : k; kk = Math.min(kk, 4096 / Math.max(pw, ph), Math.sqrt(px / (pw * ph))); if (!(kk > 0)) return null;
     const cv = mk(Math.ceil(pw * kk / 2) * 2, Math.ceil(ph * kk / 2) * 2), g = cv.getContext('2d'); g.setTransform(kk, 0, 0, kk, cv.width / 2, cv.height / 2);
     if (L.k === 'text') TT.draw(g, L, false, opts.flatId === L.id);
     else if (L.k === 'shape') ThumbShapes.draw(g, L);
@@ -206,16 +211,34 @@ const ThumbCore = (() => {
   }
   const makeCache = () => ({ m: new Map(), tick: 0, stale: false, bg: null });
   const kq = k => Math.max(0.02, Math.round(k * 1e4) / 1e4);
-  // the layer's picture from the cache, made if what it looks like changed
+  /* The layer's picture from the cache, made if what it looks like changed.
+     Zoomed in (opts.zoom = { kz: pixels a picture pixel at the closest the editor goes }), a layer has a second kept
+     picture beside the one for the fitted view, so going in and out makes nothing twice. A photograph's and a brush
+     edged layer's zoomed picture is made once, as big as the closest view needs up to a number of pixels (ZOOM_PIC,
+     ZOOM_GRIT: they cost a fifth of a second a million pixels), and is laid on smaller at every zoom in between; plain
+     words and shapes are made again at each zoom, up to ZOOM_VEC pixels, and on a screen with more than one pixel to a
+     point at one pixel a point (zoomed in is for placing things: a quarter of the painting, and nobody can tell).
+     opts.budget (ms): once that long has gone on making pictures in this pass, a layer whose picture is only the wrong
+     size (or that only has its picture from the other view) is drawn from that, stretched, and cache.stale is set: the
+     editor paints again and the next few are made, so coming to rest after a zoom never holds a frame up for long. The
+     slow ones (a photograph, brush edges) wait for opts.idle: the hand at rest a third of a second. opts.lazy: make
+     nothing that can be drawn from what there is (the flat picture a moving view is drawn from). */
+  const ZOOM_PIC = 0.8e6, ZOOM_GRIT = 0.5e6, ZOOM_VEC = 2e6, ZKEY = '\u0001z';
+  const entryOf = (cache, id) => { const a = cache && cache.m.get(id), z = cache && cache.m.get(id + ZKEY); return a && a.art ? (z && z.art && (z.used || 0) > (a.used || 0) ? z : a) : z || a || null; };   // the picture a layer was last drawn from
   function artOf(L, k, cache, opts) {
     if (L.k === 'text') sizeOf(L, null, opts.flatId === L.id);
-    const heavy = heavyOf(L), flat = opts.flatId === L.id ? 'f' : '', sig = sigOf(L, false) + fontTick() + flat, K = kq(k); let e = cache.m.get(L.id); if (!e) { e = {}; cache.m.set(L.id, e); } e.tick = cache.tick;
+    const heavy = heavyOf(L), zm = !!opts.zoom, flat = opts.flatId === L.id ? 'f' : '', sig = sigOf(L, false) + fontTick() + flat, zd = zm && (opts.dpr || 1) > 1.4 ? (opts.dpr || 1) : 1, K = kq(zm && heavy ? Math.max(k, opts.zoom.kz || k) : k / zd), key = zm ? L.id + ZKEY : L.id;
+    let e = cache.m.get(key); if (!e) { e = {}; cache.m.set(key, e); } e.tick = cache.tick; e.used = cache.now || 0;
     if (e.art && e.sig === sig && e.K === K && (!e.lo || opts.fast)) { if (e.lo) cache.stale = true; return e; }
     if (opts.fast && heavy && e.art) { const loose = sigOf(L, true) + flat;   // only its size changed: the picture it has, stretched, until the hand lets go
       if (e.loose === loose) { cache.stale = true; e.fx = L.w / e.w0; e.fy = L.h / e.h0; return e; } }
+    if (opts.lazy || (opts.budget && !opts.fast && (cache.spent > opts.budget || cache.made >= (zm ? 1 : 2) || (heavy && zm && !opts.idle)))) {   // out of time this pass (or the slow ones are waiting for the hand to rest): what there is, stretched, and its own picture later
+      if (e.art && e.sig === sig && !e.lo) { cache.stale = true; return e; }
+      const o = cache.m.get(zm ? L.id : L.id + ZKEY); if (o && o.art && o.sig === sig && !o.lo) { cache.stale = true; o.tick = cache.tick; o.used = cache.now || 0; if (!e.art) cache.m.delete(key); return o; } }
     /* While the hand is on it a heavy picture is made at half size, and words and shapes at one pixel to a screen pixel on
        a screen with more (a quarter of the painting on his); the frame after it lets go makes them at full sharpness. */
-    const dpr = opts.dpr || 1, lo = !!opts.fast && (heavy || dpr > 1.4), A = lo && !heavy ? makeArt(L, K / dpr, e, opts, false) : makeArt(L, K, e, opts, lo); if (lo) cache.stale = true;
+    const t0 = opts.budget ? performance.now() : 0, dpr = opts.dpr || 1, lo = !!opts.fast && (heavy || dpr > 1.4), A = lo && !heavy ? makeArt(L, K / dpr, e, opts, false) : makeArt(L, K, e, opts, lo); if (lo) cache.stale = true;
+    if (opts.budget) { cache.spent = (cache.spent || 0) + performance.now() - t0; cache.made = (cache.made || 0) + 1; }
     e.art = A; e.sig = sig; e.lo = lo; e.loose = sigOf(L, true) + flat; e.K = K; e.w0 = L.w; e.h0 = L.h; e.fx = e.fy = 1; e.ver = (e.ver || 0) + 1; e.alpha = null; return e;
   }
   // a shadow or a glow of a layer's picture, kept with it
@@ -250,7 +273,7 @@ const ThumbCore = (() => {
      none: nothing is kept), fast (see the top), clean (no empty slots), hide (a set of layer ids left out), flatId (a text
      layer drawn straight while it is typed in), clip (false: layers show past the picture's edge). */
   function renderAt(g, cfg, k, ox, oy, opts = {}) {
-    const [PW, PH] = dims(cfg), cache = opts.cache || makeCache(), all = Array.isArray(cfg.layers) ? cfg.layers : [], from = opts.from || 0, to = opts.to == null ? all.length - 1 : opts.to, part = opts.from != null || opts.to != null; if (!part) cache.tick++;
+    const [PW, PH] = dims(cfg), cache = opts.cache || makeCache(), all = Array.isArray(cfg.layers) ? cfg.layers : [], from = opts.from || 0, to = opts.to == null ? all.length - 1 : opts.to, part = opts.from != null || opts.to != null; if (!part) { cache.tick++; cache.spent = 0; cache.made = 0; cache.now = opts.cache && typeof performance !== 'undefined' ? performance.now() : 0; }
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); if (opts.clip !== false) { g.beginPath(); g.rect(ox, oy, PW * k, PH * k); g.clip(); }
     if (!opts.noBg) { g.setTransform(k, 0, 0, k, ox, oy); drawBg(g, cfg, PW, PH, k, cache); }
     /* A layer's picture is made at the very size it shows, so one that is not turned or flipped is laid on with a plain
@@ -258,7 +281,7 @@ const ThumbCore = (() => {
        layer's own turn and flip. */
     const lay = (L, cv, R, e, dx, dy, alpha) => { const fx = e.fx || 1, fy = e.fy || 1; g.globalAlpha = alpha;
       if (!L.rot && !L.flipH && !L.flipV && fx === 1 && fy === 1 && Math.abs(cv.width - R.w * k) < 0.75 && Math.abs(cv.height - R.h * k) < 0.75) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(cv, Math.round(ox + ((+L.x || 0) + dx + R.x) * k), Math.round(oy + ((+L.y || 0) + dy + R.y) * k)); return; }
-      g.setTransform(k, 0, 0, k, ox, oy); g.translate((+L.x || 0) + dx, (+L.y || 0) + dy); if (L.rot) g.rotate(L.rot * Math.PI / 180); g.scale((L.flipH ? -1 : 1) * fx, (L.flipV ? -1 : 1) * fy); g.imageSmoothingQuality = opts.fast ? 'low' : 'high'; g.drawImage(cv, R.x, R.y, R.w, R.h); };
+      g.setTransform(k, 0, 0, k, ox, oy); g.translate((+L.x || 0) + dx, (+L.y || 0) + dy); if (L.rot) g.rotate(L.rot * Math.PI / 180); g.scale((L.flipH ? -1 : 1) * fx, (L.flipV ? -1 : 1) * fy); g.imageSmoothingQuality = opts.fast || opts.rough || opts.zoom ? 'low' : 'high'; g.drawImage(cv, R.x, R.y, R.w, R.h); };
     for (let i = from; i <= to; i++) { const L = all[i]; if (!okLayer(L) || (opts.hide && opts.hide.has(L.id))) continue;
       let e = null; try { e = artOf(L, k, cache, opts); } catch (err) { e = null; } const A = e && e.art; if (!A || !A.cv || !A.cv.width || !A.cv.height || !isFinite(A.w) || !isFinite(A.h)) continue; if (part) e.tick = cache.tick;
       const S = L.shadow || {}, G = L.glow || {}, op = cl(L.op == null ? 1 : +L.op, 0, 1);
@@ -266,7 +289,9 @@ const ThumbCore = (() => {
       if (S.on && !A.slot) { const h = haloOf(e, 'sh', S.c || '#000000', +S.b > 0 ? +S.b : 0.01, false, opts.fast, L); if (h) lay(L, h.cv, h, e, +S.x || 0, +S.y || 0, op * (S.o == null ? 0.7 : cl(+S.o, 0, 1))); }
       lay(L, A.cv, A, e, 0, 0, op); }
     // pictures of layers that are gone are let go
-    if (opts.cache && !part) for (const [id, e] of cache.m) if (e.tick !== cache.tick) cache.m.delete(id);
+    // pictures of layers that are gone are let go; the other view's picture of a layer still here is kept for a minute
+    if (opts.cache && !part) { let ids = null; for (const [id, e] of cache.m) { if (e.tick === cache.tick) continue; if (!ids) { ids = new Set(); for (const L of all) if (L && L.id) ids.add(L.id); }
+        const z = id.endsWith(ZKEY), own = z ? id.slice(0, -ZKEY.length) : id; if (!ids.has(own) || cache.now - (e.used || 0) > 60000) cache.m.delete(id); } }
     g.restore();
   }
   // the whole thumbnail into g at size W x H
@@ -282,5 +307,5 @@ const ThumbCore = (() => {
   function paintAt(e, L, q) { try { const A = e && e.art; if (!A || !A.cv) return true; if (!e.alpha) { const s = Math.min(1, 200 / Math.max(A.cv.width, A.cv.height)), c = mk(A.cv.width * s, A.cv.height * s), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(A.cv, 0, 0, c.width, c.height); e.alpha = { d: g.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height }; }
       const fx = e.fx || 1, fy = e.fy || 1, u = (q[0] * (L.flipH ? -1 : 1) / fx - A.x) / A.w, v = (q[1] * (L.flipV ? -1 : 1) / fy - A.y) / A.h, x = Math.floor(u * e.alpha.w), y = Math.floor(v * e.alpha.h);
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < e.alpha.w && yy < e.alpha.h && e.alpha.d[(yy * e.alpha.w + xx) * 4 + 3] > 40) return true; } return false; } catch (err) { return true; } }
-  return { DIMS, dims, nid, FX0, BG0, newImage, newText, newShape, defaults, TEMPLATES, slotify, applyTemplate, bmOf, aspectOf, fitImage, trimToSubject, sizeOf, makeCache, render, renderAt, corners, local, toPage, boxOf, paintAt, okLayer, sigOf, mend };
+  return { DIMS, dims, nid, FX0, BG0, newImage, newText, newShape, defaults, TEMPLATES, slotify, applyTemplate, bmOf, aspectOf, fitImage, trimToSubject, sizeOf, makeCache, render, renderAt, corners, local, toPage, boxOf, paintAt, okLayer, sigOf, mend, entryOf };
 })();

@@ -7,6 +7,7 @@ import asyncio, sys, random, json
 from playwright.async_api import async_playwright
 sys.path.insert(0, __import__('os').path.dirname(__file__))
 from thumb_kit import open_tab
+EACH = bool(__import__('os').environ.get('EACH'))   # EACH=1: check the settings after every action (slower), to find the one that did it
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 300; SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 1; PORT = sys.argv[3] if len(sys.argv) > 3 else '8765'; DSF = float(sys.argv[4]) if len(sys.argv) > 4 else 1
 PICK = r"""(seed)=>{ const els=[...document.querySelectorAll('#thumbWs button, #thumbWs select, #thumbWs input, #thumbWs textarea, .th-menu button, .tc-pop button, .tc-pop input, .th-dlg button, .th-dlg input, .th-dlg select')].filter(e=>{ const r=e.getBoundingClientRect(); return r.width>0&&r.height>0&&!e.disabled&&e.type!=='file'&&!e.classList.contains('th-ime')&&!/Choose pictures|Replace the picture|Add a font file|Fill it|Pick a picture|Save the|Copy to the clipboard|Pick a colour from the screen/.test((e.textContent||'')+(e.title||'')); });
  if(!els.length) return null; const e=els[Math.floor(seed*els.length)]; e.scrollIntoView({block:'center'});
@@ -21,7 +22,7 @@ PICK = r"""(seed)=>{ const els=[...document.querySelectorAll('#thumbWs button, #
  return what; }"""
 SANE = r"""()=>{ const W=Thumb._W, cfg=W.cfg, bad=[]; let s; try { s=JSON.stringify(cfg); } catch(e){ return ['cannot be written out: '+e]; }
  if(!Array.isArray(cfg.layers)) return ['layers is not a list']; const ids=new Set();
- cfg.layers.forEach((L,i)=>{ if(!L||typeof L!=='object'){ bad.push('layer '+i+' is not a thing'); return; } if(!L.id||ids.has(L.id)) bad.push('layer '+i+' id '+L.id); ids.add(L.id); if(!/^(image|text|shape)$/.test(L.k)) bad.push('layer '+i+' kind '+L.k);
+ cfg.layers.forEach((L,i)=>{ if(!L||typeof L!=='object'){ bad.push('layer '+i+' is not a thing'); return; } if(!L.id||ids.has(L.id)) bad.push('layer '+i+' id '+L.id); ids.add(L.id); if(!/^(image|text|shape)$/.test(L.k)) bad.push('layer '+i+' kind '+L.k+' '+JSON.stringify(L).slice(0,300));
    for(const k of ['x','y','w','rot','op']) if(L[k]!=null&&!(typeof L[k]==='number'&&isFinite(L[k]))) bad.push('layer '+i+' '+k+'='+L[k]); if(L.k!=='text'&&!(typeof L.h==='number'&&isFinite(L.h))) bad.push('layer '+i+' h='+L.h); if(L.k==='text'&&typeof L.text!=='string') bad.push('layer '+i+' text '+typeof L.text);
    if(L.k==='text'&&L.marks!=null&&!Array.isArray(L.marks)) bad.push('layer '+i+' marks'); });
  if(!Array.isArray(W.sel)) bad.push('sel is not a list'); else W.sel.forEach(id=>{ if(!ids.has(id)) bad.push('chosen '+id+' is gone'); });
@@ -35,6 +36,8 @@ async def main():
         b, pg, errs = await open_tab(p, PORT, DSF)
         pg.on('dialog', lambda d: asyncio.ensure_future(d.accept())); pg.on('filechooser', lambda f: None)
         await pg.evaluate("()=>{window.confirm=()=>true; window.alert=()=>{}; window.prompt=()=>'x'; window.showSaveFilePicker=undefined; window.EyeDropper=undefined;}")
+        # the page's own dice are loaded too, so a seed gives the same run again (as far as timing allows)
+        await pg.evaluate("(seed)=>{ let s = (seed * 2654435761 >>> 0) || 7; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }", SEED)
         await pg.evaluate("async()=>{ await __kit.stubCut(); await __kit.addPic('me.png', Thumb._W.cfg.layers.find(l=>l.k==='image')); await __kit.wait(900); }")
         trace = []; e0 = 0; nbad = 0
         for i in range(N):
@@ -44,7 +47,12 @@ async def main():
                 else:
                     R = await pg.evaluate("(()=>{const r=document.querySelector('.th-stage').getBoundingClientRect(); return [r.x,r.y,r.width,r.height]})()")
                     x, y = R[0] + 4 + random.random() * (R[2] - 8), R[1] + 4 + random.random() * (R[3] - 8)
-                    if r < 0.58: await pg.mouse.click(x, y, modifiers=random.choice([[], [], [], ['Shift'], ['Control']])); w = 'click'
+                    if r < 0.58:
+                        mods = random.choice([[], [], [], ['Shift'], ['Control']])
+                        for m in mods: await pg.keyboard.down(m)
+                        await pg.mouse.click(x, y)
+                        for m in mods: await pg.keyboard.up(m)
+                        w = 'click ' + '+'.join(mods)
                     elif r < 0.63: await pg.mouse.dblclick(x, y); w = 'double click'
                     elif r < 0.68: await pg.mouse.click(x, y, button='right'); w = 'right click'
                     elif r < 0.82:
@@ -63,7 +71,7 @@ async def main():
             except Exception as e: w = 'FAILED ' + str(e)[:120]
             trace.append(str(w)); await pg.wait_for_timeout(35)
             if len(errs) > e0: print('ERROR after', repr(w), errs[e0:][:3]); print('   recent:', trace[-8:]); e0 = len(errs)
-            if i % 10 == 9:
+            if i % 10 == 9 or EACH:
                 bad = await pg.evaluate(SANE)
                 if bad: nbad += 1; print('NOT SANE after', repr(w), bad[:4]); print('   recent:', trace[-10:])
                 # a window left open by a click (fonts, the save window) is shut so the rest still reaches the editor

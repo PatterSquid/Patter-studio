@@ -20,9 +20,9 @@ const Thumb = (() => {
   function viewCalc(r) { const [PW, PH] = dims(W.cfg), V = W.view; r = r || stageBox(); if (V.cx == null) { V.cx = PW / 2; V.cy = PH / 2; } W.k = fitK(r) * V.z; W.ox = r.width / 2 - V.cx * W.k; W.oy = r.height / 2 - V.cy * W.k; }
   const toPic = ev => { const r = stageBox(); return [(ev.clientX - r.left - W.ox) / W.k, (ev.clientY - r.top - W.oy) / W.k]; };
   const toScr = p => [W.ox + p[0] * W.k, W.oy + p[1] * W.k];
-  function zoomTo(z, at) { const V = W.view, r = stageBox(), [PW, PH] = dims(W.cfg); z = cl(z, 0.2, 12); viewCalc(r); const a = at || [r.width / 2, r.height / 2], px = (a[0] - W.ox) / W.k, py = (a[1] - W.oy) / W.k; V.z = z; const k = fitK(r) * z; V.cx = px - (a[0] - r.width / 2) / k; V.cy = py - (a[1] - r.height / 2) / k;
-    if (z <= 1.001) { V.cx = PW / 2; V.cy = PH / 2; } else { V.cx = cl(V.cx, 0, PW); V.cy = cl(V.cy, 0, PH); } fastFor(160); P().zoomLabel(); }
-  const zoomFit = () => { W.view = { z: 1, cx: null, cy: null }; fastFor(120); P().zoomLabel(); };
+  function zoomTo(z, at) { const V = W.view, r = stageBox(), [PW, PH] = dims(W.cfg); z = cl(z, 0.2, ZMAX); viewCalc(r); const a = at || [r.width / 2, r.height / 2], px = (a[0] - W.ox) / W.k, py = (a[1] - W.oy) / W.k; V.z = z; const k = fitK(r) * z; V.cx = px - (a[0] - r.width / 2) / k; V.cy = py - (a[1] - r.height / 2) / k;
+    if (z <= 1.001) { V.cx = PW / 2; V.cy = PH / 2; } else { V.cx = cl(V.cx, 0, PW); V.cy = cl(V.cy, 0, PH); } viewFor(180); P().zoomLabel(); }
+  const zoomFit = () => { W.view = { z: 1, cx: null, cy: null }; viewFor(120); P().zoomLabel(); };
 
   /* ---------- drawing the stage ---------- */
   let raf = 0, settleT = 0;
@@ -31,25 +31,50 @@ const Thumb = (() => {
   function live() { W.fast = true; clearTimeout(settleT); settleT = setTimeout(settle, 400); redraw(); }
   function settle() { clearTimeout(settleT); if (!W.fast && !W.cache.stale) return; W.fast = false; redraw(); }
   function fastFor(ms) { W.fast = true; clearTimeout(settleT); settleT = setTimeout(settle, ms); redraw(); }
-  function changed(full) { if (!W.changed) return; W.fast = false; clearTimeout(settleT); W.changed(); if (full) { P().panels(); P().layersList(); } P().bar(); redraw(); }
+  /* Zooming and panning: while the view moves, the whole thumbnail is one flat picture drawn bigger, smaller or shifted,
+     so a frame is one copy however much is on it. Two flats are kept, each for as long as nothing on the thumbnail has
+     changed (viewSig): one the size of the fitted view, made in a moment from the kept layer pictures as a move
+     starts; and, zoomed in, a bigger one (up to 8 million pixels) made a layer at a time while the hand rests, so
+     panning about close up stays sharp. When the view comes to rest the layers are drawn properly again, their pictures
+     for the new size made a couple a frame, the slow ones once the hand has rested. */
+  const ZMAX = 5; let viewT = 0;
+  function viewFor(ms) { W.viewFast = true; clearTimeout(viewT); viewT = setTimeout(() => { W.viewFast = false; W.vsig = null; redraw(); }, ms); redraw(); }
+  const hidden = () => { const h = new Set(); if (W.brush) h.add(W.brush.id); if (W.crop) h.add(W.crop.id); return h; };
+  const viewSig = hide => { try { return JSON.stringify(W.cfg) + '|' + [...hide].join() + '|' + (W.edit ? W.edit.id : '') + '|' + (W.picTick || 0); } catch (e) { return String(Math.random()); } };
+  function fitFlat(O, r, dpr) { const [PW, PH] = dims(W.cfg), kf = Math.min(fitK(r) * dpr, Math.sqrt(4e6 / (PW * PH))), c = FX.mk(Math.max(1, Math.round(PW * kf)), Math.max(1, Math.round(PH * kf)));
+    C.renderAt(c.getContext('2d'), W.cfg, c.width / PW, 0, 0, Object.assign({}, O, { fast: false, budget: 0, lazy: true, rough: true, zoom: W.zoomPaint || null })); return { cv: c, sig: W.vsig }; }
+  function zoomFlatStep() { W.pzT = 0; if (!W.root || !W.cfg || !document.body.classList.contains('thb') || !(W.view.z > 1.001)) return;
+    if (W.fast || W.viewFast || W.cache.stale || W.drag || performance.now() - (W.lastIn || 0) < 500) { W.pzT = setTimeout(zoomFlatStep, 300); return; }
+    const hide = hidden(), sig = viewSig(hide), [PW, PH] = dims(W.cfg), all = Ls(); let Z = W.pz;
+    if (!Z || Z.sig !== sig) { const kf = Math.min(W.kPaint || 1, Math.sqrt(8e6 / (PW * PH))); Z = W.pz = { cv: FX.mk(Math.max(1, Math.round(PW * kf)), Math.max(1, Math.round(PH * kf))), sig, i: -1, done: false }; }
+    if (Z.done) return; const O = { cache: W.cache, hide, flatId: W.edit ? W.edit.id : null, dpr: window.devicePixelRatio || 1, zoom: W.zoomPaint || null, lazy: true, rough: true, from: Math.max(0, Z.i), to: Z.i, noBg: Z.i >= 0 };
+    try { C.renderAt(Z.cv.getContext('2d'), W.cfg, Z.cv.width / PW, 0, 0, O); } catch (e) { } Z.i++; if (Z.i >= all.length) Z.done = true; else W.pzT = setTimeout(zoomFlatStep, 12); }
+  // typing in, cropping or fixing a layer that is no longer there (a layout was picked, it went to the background): let go
+  function tidyModes() { if (W.crop && !byId(W.crop.id)) W.crop = null; if (W.brush && !byId(W.brush.id)) W.brush = null; if (W.edit && !byId(W.edit.id)) { W.edit = null; clearInterval(blink); } if (W.sel.some(id => !byId(id))) W.sel = W.sel.filter(id => byId(id)); }
+  function changed(full) { if (!W.changed) return; tidyModes(); W.fast = false; clearTimeout(settleT); W.changed(); if (full) { P().panels(); P().layersList(); } P().bar(); redraw(); }
   function paint() {
-    const cv = W.cv, ov = W.ov, st = W.stage; if (!cv || !st || !W.cfg) return; const r = stageBox(); if (!(r.width > 20 && r.height > 20)) return; const dpr = window.devicePixelRatio || 1, [PW, PH] = dims(W.cfg);
+    const cv = W.cv, ov = W.ov, st = W.stage; if (!cv || !st || !W.cfg) return; tidyModes(); const r = stageBox(); if (!(r.width > 20 && r.height > 20)) return; const dpr = window.devicePixelRatio || 1, [PW, PH] = dims(W.cfg);
     const t0 = W.rec ? performance.now() : 0; viewCalc(r); const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; ov.width = w; ov.height = h; }
     const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); const k = W.k * dpr, ox = Math.round(W.ox * dpr), oy = Math.round(W.oy * dpr);
     if (W.page) { const ps = W.page.style, tr = 'translate(' + ox / dpr + 'px,' + oy / dpr + 'px)'; if (ps.transform !== tr) ps.transform = tr; const pw = PW * W.k + 'px', ph = PH * W.k + 'px'; if (ps.width !== pw) { ps.width = pw; ps.height = ph; } }
-    const hide = new Set(); if (W.brush) hide.add(W.brush.id); if (W.crop) hide.add(W.crop.id); W.cache.stale = false; const O = { cache: W.cache, fast: W.fast, hide, flatId: W.edit ? W.edit.id : null, dpr };
+    const hide = new Set(); if (W.brush) hide.add(W.brush.id); if (W.crop) hide.add(W.crop.id); W.cache.stale = false; const O = { cache: W.cache, fast: W.fast, hide, flatId: W.edit ? W.edit.id : null, dpr, zoom: W.view.z > 1.001 ? { kz: fitK(r) * ZMAX * dpr } : null, budget: W.fast ? 0 : 9, idle: performance.now() - (W.lastIn || 0) > 330 };
     /* While the hand is on what is chosen (dragging it, or moving one of its sliders) nothing else on the thumbnail can
        change, so everything under it and everything over it are each kept as one flat picture: a frame is then two plain
        copies and the chosen layers, however much else is on the thumbnail. */
     const all = Ls(), idx = W.fast && !W.brush && !W.crop ? W.sel.map(id => all.findIndex(L => L && L.id === id)).filter(i => i >= 0) : [];
-    if (idx.length && idx.length < all.length) { const lo = Math.min(...idx), hi = Math.max(...idx), key = [lo, hi, all.length, k, ox, oy, w, h, O.flatId].join('|');
+    let F = null; if (W.viewFast) { if (!W.vsig) W.vsig = viewSig(hide); F = W.pz && W.pz.done && W.pz.sig === W.vsig ? W.pz : null;
+      if (!F) { if (!W.pf || W.pf.sig !== W.vsig) { try { W.pf = fitFlat(O, r, dpr); } catch (e) { W.pf = null; } } F = W.pf; } }
+    if (F) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'low'; g.drawImage(F.cv, 0, 0, F.cv.width, F.cv.height, ox, oy, PW * k, PH * k); }
+    else if (idx.length && idx.length < all.length) { const lo = Math.min(...idx), hi = Math.max(...idx), key = [lo, hi, all.length, k, ox, oy, w, h, O.flatId].join('|');
       if (!W.flat || W.flat.key !== key) { const below = W.flat ? W.flat.below : FX.mk(w, h), above = W.flat ? W.flat.above : FX.mk(w, h); for (const c of [below, above]) { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } else c.getContext('2d').clearRect(0, 0, w, h); }
         C.renderAt(below.getContext('2d'), W.cfg, k, ox, oy, Object.assign({}, O, { fast: false, from: 0, to: lo - 1 })); C.renderAt(above.getContext('2d'), W.cfg, k, ox, oy, Object.assign({}, O, { fast: false, from: hi + 1, to: all.length - 1, noBg: true })); W.flat = { key, below, above, top: hi < all.length - 1 }; }
       g.drawImage(W.flat.below, 0, 0); C.renderAt(g, W.cfg, k, ox, oy, Object.assign({}, O, { from: lo, to: hi, noBg: true })); if (W.flat.top) g.drawImage(W.flat.above, 0, 0); }
     else { if (W.flat && !W.fast) W.flat = null; C.renderAt(g, W.cfg, k, ox, oy, O); }
+    if (!W.viewFast) { W.kPaint = k; W.zoomPaint = O.zoom; if (!O.zoom) W.pz = null; else if (!W.pzT && !(W.pz && W.pz.done)) W.pzT = setTimeout(zoomFlatStep, 450); }
     if (W.brush) paintBrush(g, k, ox, oy); if (W.crop) paintCrop(g, k, ox, oy);
     paintOverlay(); if (W.feed) P().feed(); if (W.zl !== W.k) { W.zl = W.k; P().zoomLabel(); }
-    if (W.cache.stale && !W.fast) { W.cache.stale = false; redraw(); }
+    // pictures still to make (after a zoom, or lagging behind a slider): the quick ones next frame, the slow ones once the hand has rested
+    if (W.cache.stale && !W.fast && !W.viewFast) { W.cache.stale = false; clearTimeout(W.idleT); if (O.idle || W.cache.made) redraw(); else W.idleT = setTimeout(redraw, Math.max(30, 345 - (performance.now() - (W.lastIn || 0)))); }
     if (W.rec) { g.getImageData(0, 0, 1, 1); W.rec.push(performance.now() - t0); }   // for the speed check: the frame's time with its painting done
   }
   const scrPts = L => C.corners(L).map(toScr);
@@ -84,7 +109,7 @@ const Thumb = (() => {
   /* ---------- finding things ---------- */
   function hitLayer(p, skipLocked) { const a = Ls(); for (let i = a.length - 1; i >= 0; i--) { const L = a[i]; if (!C.okLayer(L) || (skipLocked && L.lock)) continue; const q = C.local(L, p); if (Math.abs(q[0]) <= L.w / 2 && Math.abs(q[1]) <= L.h / 2) {
         // a click through the gap of a cut out, a frame, a ring or an arrow reaches what is behind it
-        if (((L.k === 'image' && ((L.cut && L.cut.on !== false) || (L.frame && L.frame.k && L.frame.k !== 'none'))) || L.k === 'shape') && !W.sel.includes(L.id) && !C.paintAt(W.cache.m.get(L.id), L, q)) continue; return L; } } return null; }
+        if (((L.k === 'image' && ((L.cut && L.cut.on !== false) || (L.frame && L.frame.k && L.frame.k !== 'none'))) || L.k === 'shape') && !W.sel.includes(L.id) && !C.paintAt(C.entryOf(W.cache, L.id), L, q)) continue; return L; } } return null; }
   const groupOf = L => L && L.group ? Ls().filter(x => x.group === L.group).map(x => x.id) : L ? [L.id] : [];
   function setSel(ids, quiet) { ids = [...new Set(ids)].filter(id => byId(id)); const same = ids.length === W.sel.length && ids.every((id, i) => id === W.sel[i]); if (W.edit && !(ids.length === 1 && ids[0] === W.edit.id)) endEdit(); if (W.crop && !(ids.length === 1 && ids[0] === W.crop.id)) endCrop(true);
     W.sel = ids; if (!same && !quiet) { P().panels(); P().layersList(); P().bar(); } redraw(); }
@@ -104,6 +129,8 @@ const Thumb = (() => {
   const snapOf = L => ({ x: L.x, y: L.y, w: L.w, h: L.h, rot: L.rot || 0, size: L.size, pw: L.pw });
   function wireStage() {
     const st = W.stage, ov = W.ov;
+    // when the hand was last on the stage: the slow pictures of a zoomed view are made once it has rested
+    const touched = ev => { tidyModes(); if (ev.type !== 'pointermove' || ev.buttons) W.lastIn = performance.now(); }; ['pointerdown', 'pointermove', 'pointerup', 'wheel'].forEach(t => st.addEventListener(t, touched, { capture: true, passive: true }));
     ov.addEventListener('contextmenu', ev => { ev.preventDefault(); if (W.brush || W.crop || W.pen) return; const p = toPic(ev), L = hitLayer(p); if (L && !W.sel.includes(L.id)) setSel(groupOf(L)); else if (!L) setSel([]); openMenu(ev.clientX, ev.clientY); });
     ov.addEventListener('pointerdown', ev => {
       closeMenu(); if (ev.button === 2) return; ov.focus({ preventScroll: true }); const p = toPic(ev);
@@ -123,7 +150,7 @@ const Thumb = (() => {
     ov.addEventListener('pointermove', ev => {
       const D = W.drag, p = toPic(ev);
       if (!D) { if (W.brush) return brushMove(ev); if (W.crop) { ov.style.cursor = cropCursor(p); return; } if (W.pen) { ov.style.cursor = 'crosshair'; return; } hover(p); return; }
-      if (D.k === 'pan') { const V = W.view; if (V.z > 1.001) V.cx = D.v.cx - (ev.clientX - D.s[0]) / W.k; if (V.z <= 1.001) return; V.cy = D.v.cy - (ev.clientY - D.s[1]) / W.k; live(); return; }
+      if (D.k === 'pan') { const V = W.view; if (V.z > 1.001) V.cx = D.v.cx - (ev.clientX - D.s[0]) / W.k; if (V.z <= 1.001) return; V.cy = D.v.cy - (ev.clientY - D.s[1]) / W.k; viewFor(160); return; }
       if (D.k === 'brush') return brushMove(ev); if (D.k === 'crop') return cropMove(ev, p);
       if (D.k === 'pen') { const l = W.pen.pts[W.pen.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 2.5 / W.k) W.pen.pts.push(p); paintOverlay(); return; }
       if (D.k === 'textsel') { const L = D.L, q = C.local(L, p); setCaret(W.edit.a, TT.indexAt(meas(), L, q[0] * (L.flipH ? -1 : 1), q[1] * (L.flipV ? -1 : 1))); return; }
@@ -145,7 +172,7 @@ const Thumb = (() => {
     ov.addEventListener('dblclick', ev => { if (W.brush || W.crop || W.pen || W.edit) return; const p = toPic(ev), L = hitLayer(p) || one(); if (!L) return; if (L.lock) return say('That layer is locked: unlock it in Layers to change it.');
       if (L.k === 'image' && !L.asset) { setSel([L.id]); pickPicture(L); } else if (L.k === 'text') { const q = C.local(L, p); startEdit(L, TT.indexAt(meas(), L, q[0] * (L.flipH ? -1 : 1), q[1] * (L.flipV ? -1 : 1)), true); } else if (L.k === 'image') { setSel([L.id]); startCrop(L); } });
     st.addEventListener('wheel', ev => { if (W.feed) return; ev.preventDefault(); const r = stageBox(); if (ev.ctrlKey || ev.metaKey) { zoomTo(W.view.z * Math.exp(-ev.deltaY * (ev.deltaMode ? 0.05 : 0.0022)), [ev.clientX - r.left, ev.clientY - r.top]); return; }
-      if (W.view.z <= 1.001) return; const V = W.view, [PW, PH] = dims(W.cfg), dx = (ev.shiftKey ? ev.deltaY : ev.deltaX) / W.k, dy = (ev.shiftKey ? 0 : ev.deltaY) / W.k; V.cx = cl(V.cx + dx, 0, PW); V.cy = cl(V.cy + dy, 0, PH); fastFor(140); }, { passive: false });
+      if (W.view.z <= 1.001) return; const V = W.view, [PW, PH] = dims(W.cfg), dx = (ev.shiftKey ? ev.deltaY : ev.deltaX) / W.k, dy = (ev.shiftKey ? 0 : ev.deltaY) / W.k; V.cx = cl(V.cx + dx, 0, PW); V.cy = cl(V.cy + dy, 0, PH); viewFor(160); }, { passive: false });
     // pictures dropped from the computer: into an empty slot under the pointer, else a new layer
     st.addEventListener('dragover', ev => { ev.preventDefault(); }); st.addEventListener('drop', ev => { ev.preventDefault(); const f = [...(ev.dataTransfer.files || [])].find(f => /^image\//.test(f.type)); const p = toPic(ev); if (!f) { const id = ev.dataTransfer.getData('text/patter-pic'); if (id) P().usePicture(id, p); return; } const L = hitLayer(p); addPicture(f, L && L.k === 'image' && !L.asset ? L : null, p); });
   }
@@ -190,7 +217,7 @@ const Thumb = (() => {
     if (L && !String(L.text || '').trim()) { W.cfg.layers = Ls().filter(x => x !== L); W.sel = []; changed(true); return; }
     if (L && (L.text !== Ed.t0 || JSON.stringify(L.marks || []) !== Ed.m0)) changed(true); else { P().panels(); P().bar(); } redraw(); }
   function wireIme() { const ime = W.ime;
-    ime.addEventListener('input', () => { const Ed = W.edit, L = Ed && byId(Ed.id); if (!L) return; const old = String(L.text == null ? '' : L.text), neu = ime.value; if (Array.isArray(L.marks) && L.marks.length) L.marks = TT.shiftMarks(L.marks, old, neu); L.text = neu; const s = ime.selectionStart; Ed.a = Ed.b = s; Ed.on = true; redraw();
+    ime.addEventListener('input', () => { const Ed = W.edit, L = Ed && byId(Ed.id); if (!L) return; const old = String(L.text == null ? '' : L.text), neu = ime.value; if (Array.isArray(L.marks) && L.marks.length) L.marks = TT.shiftMarks(L.marks, old, neu); L.text = neu; const s = ime.selectionStart; Ed.a = Ed.b = s; Ed.on = true; if (W.view.z > 1.001) live(); else redraw();   // zoomed in, the rest of the thumbnail is kept flat while the letters go in
       // the Words box in the settings follows what is typed on the picture; a line more or fewer gets its colour box when the typing pauses
       const box = W.root && W.root.querySelector('.th-insp textarea.th-text'); if (box && box.value !== neu) box.value = neu; const lines = (a) => a.split('\n').length, grew = lines(old) !== lines(neu); if (grew) Ed.lines = true;
       clearTimeout(typeT); typeT = setTimeout(() => { if (W.changed) W.changed(); P().layersList(); if (Ed.lines && W.edit === Ed) { Ed.lines = false; P().panels(); } }, 450); });
@@ -347,7 +374,7 @@ const Thumb = (() => {
 
   /* ---------- keys ---------- */
   function key(e) {
-    const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), S = selLs(), L = one();
+    W.lastIn = performance.now(); const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), S = selLs(), L = one();
     if (typeof ThumbColor !== 'undefined' && ThumbColor.isOpen() && k === 'escape') { ThumbColor.close(); return true; }
     if (W.menu && k === 'escape') { closeMenu(); return true; }
     if (W.brush) { if (k === 'escape') { endBrush(false); return true; } if (k === 'enter') { endBrush(true); return true; } if (ctrl && k === 'z') { const u = W.brush.undo.pop(); if (u) { W.brush.g.putImageData(u, 0, 0); redraw(); } return true; } if (k === '[' || k === ']') { W.brush.size = cl(W.brush.size * (k === ']' ? 1.2 : 1 / 1.2), 4, 300); P().panels(); redraw(); return true; } if (k === 'x') { W.brush.mode = W.brush.mode === 'keep' ? 'remove' : 'keep'; P().panels(); redraw(); return true; } return e.code !== 'Space' ? false : spaceDown(e); }
@@ -410,16 +437,16 @@ const Thumb = (() => {
     wireStage(); wireIme(); P().drawer(); P().panels(); P().layersList(); P().bar();
     if (!W._ro) W._ro = new ResizeObserver(() => redraw()); W._ro.disconnect(); W._ro.observe(W.stage);
     // pictures that are still loading draw when they arrive
-    waitImages().then(() => { W.cache = C.makeCache(); redraw(); P().layersList(); }); if (typeof Cutout !== 'undefined') Cutout.check().then(() => { if (!W.brush) P().panels(); }).catch(() => { });
+    waitImages().then(() => { W.cache = C.makeCache(); W.picTick = (W.picTick || 0) + 1; redraw(); P().layersList(); }); if (typeof Cutout !== 'undefined') Cutout.check().then(() => { if (!W.brush) P().panels(); }).catch(() => { });
     if (fresh) W.view = { z: 1, cx: null, cy: null }; redraw();
   }
   function activate(on) { document.body.classList.toggle('thb', !!on); const ws = document.getElementById('thumbWs'); if (ws) ws.hidden = !on; clearTimeout(W.warmT); clearTimeout(W.restT);
     if (on) { P().linkFonts(); redraw(); if (typeof Cutout !== 'undefined') W.warmT = setTimeout(() => { if (document.body.classList.contains('thb')) Cutout.warm(); }, 1500); }
-    else { if (W.edit) endEdit(); W.brush = null; W.crop = null; W.pen = null; closeMenu(); if (typeof ThumbColor !== 'undefined') ThumbColor.close(); if (typeof Cutout !== 'undefined' && Cutout.rest) W.restT = setTimeout(() => Cutout.rest(), 120000); } }   // two minutes away from thumbnails lets the remover go
+    else { if (W.edit) endEdit(); W.brush = null; W.crop = null; W.pen = null; W.pf = W.pz = null; W.flat = null; closeMenu(); if (typeof ThumbColor !== 'undefined') ThumbColor.close(); if (typeof Cutout !== 'undefined' && Cutout.rest) W.restT = setTimeout(() => Cutout.rest(), 120000); } }   // two minutes away from thumbnails lets the remover go
   const duration = () => 1;
   // the app's small previews (project list) draw the thumbnail itself
   function draw(g, t, cfg, look, Wd, Hd) { g.fillStyle = '#000'; g.fillRect(0, 0, Wd, Hd); try { const [PW, PH] = dims(cfg), s = Math.min(Wd / PW, Hd / PH), c = FX.mk(PW * s, PH * s); C.render(c.getContext('2d'), cfg, c.width, c.height, { clean: true }); g.drawImage(c, (Wd - c.width) / 2, (Hd - c.height) / 2); } catch (e) { } }
-  const fontsChanged = () => { W.cache = C.makeCache(); redraw(); };
+  const fontsChanged = () => { W.cache = C.makeCache(); W.picTick = (W.picTick || 0) + 1; redraw(); };
   const T = { W, C, fontsChanged, Ls, byId, selLs, one, setSel, redraw, live, settle, changed, say, status, addLayer, dup, del, order, align, distribute, group, ungroup, toggleLock, flip, copy, paste, copyStyle, pasteStyle, toBackground, fromBackground, docColours, startEdit, endEdit, textColour, startCrop, endCrop, startPen, endPen, startBrush, endBrush, tidySpecks, removeBg, addPicture, pickPicture, grabVideo, zoomTo, zoomFit, fitK, openMenu, save, blobOf, meas, toScr, groupOf, paintOverlay };
   return { id: 'thumb', name: 'Thumbnail', noWorkers: true, defaults: C.defaults, mend: C.mend, duration, draw, form, key, activate, exportDialog: () => P().exportDialog(), hooks, render: C.render, dims, TEMPLATES: C.TEMPLATES, applyTemplate: C.applyTemplate, _W: W, _T: T, _blob: blobOf, _removeBg: removeBg, _addPicture: addPicture, _key: key, _fit: C.fitImage, _toScr: p => { const r = W.stage.getBoundingClientRect(); return [r.left + W.ox + p[0] * W.k, r.top + W.oy + p[1] * W.k]; } };
 })();

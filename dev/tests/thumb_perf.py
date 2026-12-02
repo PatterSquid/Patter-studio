@@ -73,6 +73,28 @@ async def main():
         for ch in ' AND THEN SOME':
             await pg.keyboard.type(ch); await pg.wait_for_timeout(40)
         ft = await rec(False); res['typing in the words'] = stat(ft); print(f"{'typing in the words':34s}", json.dumps(res['typing in the words']), flush=True)
+        # the new editor only: zooming in on a point with Ctrl and the wheel, panning there with the wheel, typing on the picture, and turning
+        if await pg.evaluate("!!Thumb._toScr"):
+            await pg.keyboard.press('Escape'); big = await L(5); bx, by = await scr(big['x'], big['y']); await pg.mouse.move(bx, by); await pg.wait_for_timeout(500)
+            async def wheel(name, dx, dy, steps, ctrl):
+                if ctrl: await pg.keyboard.down('Control')
+                await rec(True)
+                for i in range(steps): await pg.mouse.wheel(dx, dy); await pg.wait_for_timeout(24)
+                ft = await rec(False)
+                if ctrl: await pg.keyboard.up('Control')
+                await pg.wait_for_timeout(600); res[name] = stat(ft); print(f"{name:34s}", json.dumps(res[name]), flush=True)
+            await wheel('zoom in (Ctrl and the wheel)', 0, -60, 24, True); await wheel('pan while zoomed in', 30, 24, 24, False); await wheel('zoom back out', 0, 60, 30, True)
+            await pg.keyboard.press('Control+0'); await pg.wait_for_timeout(600); big = await L(5); bx, by = await scr(big['x'], big['y']); await pg.mouse.dblclick(bx, by); await pg.wait_for_timeout(400); await pg.keyboard.press('End'); await rec(True)
+            for ch in ' OH AYE':
+                await pg.keyboard.type(ch); await pg.wait_for_timeout(45)
+            ft = await rec(False); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(500); res['typing on the picture'] = stat(ft); print(f"{'typing on the picture':34s}", json.dumps(res['typing on the picture']), flush=True)
+            # the orange dot above the photograph, dragged round
+            pic = await L(0); px, py = await scr(pic['x'], pic['y'] + pic['h'] * 0.3); await pg.mouse.click(px, py); await pg.wait_for_timeout(400)
+            h = await pg.evaluate("(()=>{ const W=Thumb._W, L=W.cfg.layers[0], r=W.stage.getBoundingClientRect(); return [r.left + W.ox + L.x * W.k, r.top + W.oy + (L.y - L.h / 2) * W.k - 30]; })()")
+            await pg.mouse.move(h[0], h[1]); await pg.mouse.down(); await rec(True)
+            for i in range(1, 31): await pg.mouse.move(h[0] + i * 6, h[1] + i * 2); await pg.wait_for_timeout(18)
+            ft = await rec(False); await pg.mouse.up(); await pg.wait_for_timeout(500); res['turning the photograph'] = stat(ft); print(f"{'turning the photograph':34s}", json.dumps(res['turning the photograph']), flush=True)
+            await pg.keyboard.press('Control+z'); await pg.wait_for_timeout(500)
         # nothing touched: the stage should draw nothing
         await pg.evaluate("document.activeElement && document.activeElement.blur()"); await pg.wait_for_timeout(800); await rec(True); await pg.wait_for_timeout(2000); ft = await rec(False); res['frames drawn in 2 s untouched'] = len(ft); print('frames drawn in 2 s untouched', len(ft))
         print('errors', errs[:4]); json.dump(res, open(OUT, 'w'), indent=1); await b.close()

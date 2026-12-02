@@ -304,7 +304,8 @@
     if (ctrl && k === 'e') { e.preventDefault(); exportNow(true); return; }
     if (typing) return;
     if (state.module === 'audio' && typeof AudioTab !== 'undefined' && (!ctrl || /^[cxv]$/i.test(e.key)) && AudioTab.key(e)) return;   // its own copy, cut and paste too
-    if (state.module === 'thumb' && typeof Thumb !== 'undefined') { if (Thumb.key(e)) { e.preventDefault(); return; } if (e.code === 'Space') return; }
+    if (state.module === 'thumb' && typeof Thumb !== 'undefined') { if (Thumb.key(e)) { e.preventDefault(); return; } if (e.code === 'Space') return;
+      if (!(ctrl && (k === 'z' || k === 'y')) && e.key !== '?') return; }   // a thumbnail has none of the timeline's keys: T with a button in focus used to put a timeline text layer among the thumbnail's own
     if (e.code === 'Space') { e.preventDefault(); player.toggle(); return; }
     if (ctrl && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if (ctrl && k === 'y') { e.preventDefault(); redo(); return; }
