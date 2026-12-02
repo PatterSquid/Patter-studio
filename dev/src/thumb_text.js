@@ -55,12 +55,13 @@ const ThumbText = (() => {
   const leftOf = (L, T, q) => { const al = L.align || 'center'; return al === 'left' ? -L.w / 2 + T.pad : al === 'right' ? L.w / 2 - T.pad - q.w : -q.w / 2; };
   const colsOf = L => Array.isArray(L.cols) && L.cols.length ? L.cols : ['#ffffff'];
   // the runs of one colour along a line: [[from, to, colour]] in the line's own letters
-  function runs(L, q, base) { const M = Array.isArray(L.marks) ? L.marks : []; let cuts = null;
+  function runs(L, q, base) { const M = Array.isArray(L.marks) ? L.marks.filter(m => Array.isArray(m)) : []; let cuts = null;
     for (const m of M) { if (!m || !(m[1] > q.a) || !(m[0] < q.b) || !m[2]) continue; (cuts || (cuts = [])).push([Math.max(m[0], q.a) - q.a, Math.min(m[1], q.b) - q.a, m[2]]); }
     if (!cuts) return null; cuts.sort((x, y) => x[0] - y[0]); const out = []; let at = 0, n = q.s.length;
     for (const c of cuts) { const a = Math.max(c[0], at); if (a > at) out.push([at, a, base]); if (c[1] > a) { out.push([a, c[1], c[2]]); at = c[1]; } } if (at < n) out.push([at, n, base]); return out; }
 
   // how much room the look needs round the words (so nothing is cut off the layer's own picture)
+  const DEPTH_MAX = 200;      // the 3D depth is drawn a copy every pixel and a half: never more than this far
   function margin(L) { const S1 = L.stroke || {}, S2 = L.stroke2 || {}, D = L.depth || {}, Ec = L.echo || {}, Sp = L.split || {};
     return 2 * ((+S1.w || 0) + (+S2.w || 0)) + (+L.size || 100) * (L.curve ? 0.7 : 0.4) + (+D.d || 0) * 1.2 + (Ec.on ? (Math.abs(+Ec.x || 0) + Math.abs(+Ec.y || 0)) * (+Ec.n || 2) : 0) + (Sp.on ? Math.abs(+Sp.d || 0) * 2 : 0) + Math.abs(Math.tan((+L.slant || 0) * Math.PI / 180)) * (+L.size || 100) * 0.5; }
 
@@ -79,7 +80,7 @@ const ThumbText = (() => {
         if (sk) { g.translate(0, y - q.asc * 0.4); g.transform(1, 0, -sk, 1, 0, 0); g.translate(0, -(y - q.asc * 0.4)); } if (ox || oy) g.translate(ox, oy); fn(q, i, x, y, q.s, 0); g.restore(); }); };
     const baseCol = i => cols[Math.min(i, cols.length - 1)];
     if (curved) g.letterSpacing = '0px';
-    if (+D.d > 0) { const n = Math.ceil(+D.d / 1.5); for (let k = n; k >= 1; k--) { const o = +D.d * k / n; pass((q, i, x, y, s) => { const ow = 2 * ((+S1.w || 0) + (+S2.w || 0)); if (ow > 0) { g.strokeStyle = (+S2.w > 0 ? S2.c : S1.c) || '#000'; g.lineWidth = ow; g.strokeText(s, x, y); } g.fillStyle = D.c || '#7a0d0d'; g.fillText(s, x, y); }, o * 0.45, o); } }
+    const dd = cl(+D.d || 0, 0, DEPTH_MAX); if (dd > 0) { const n = Math.ceil(dd / 1.5); for (let k = n; k >= 1; k--) { const o = dd * k / n; pass((q, i, x, y, s) => { const ow = 2 * ((+S1.w || 0) + (+S2.w || 0)); if (ow > 0) { g.strokeStyle = (+S2.w > 0 ? S2.c : S1.c) || '#000'; g.lineWidth = ow; g.strokeText(s, x, y); } g.fillStyle = D.c || '#7a0d0d'; g.fillText(s, x, y); }, o * 0.45, o); } }
     if (Ec.on) { const n = cl(Math.round(+Ec.n || 2), 1, 6); for (let k = n; k >= 1; k--) pass((q, i, x, y, s) => { g.globalAlpha *= Math.pow(cl(Ec.o == null ? 0.5 : +Ec.o, 0.05, 1), k); g.fillStyle = Ec.c || baseCol(i); g.fillText(s, x, y); }, (+Ec.x || 0) * k, (+Ec.y || 0) * k); }
     if (+S2.w > 0) pass((q, i, x, y, s) => { g.strokeStyle = S2.c || '#fff'; g.lineWidth = (2 * (+S1.w || 0) + 2 * +S2.w); g.strokeText(s, x, y); });
     if (+S1.w > 0) pass((q, i, x, y, s) => { g.strokeStyle = S1.c || '#000'; g.lineWidth = 2 * +S1.w; g.strokeText(s, x, y); });
@@ -94,12 +95,13 @@ const ThumbText = (() => {
   }
   const markAt = (L, idx) => { const M = Array.isArray(L.marks) ? L.marks : []; for (const m of M) if (m && idx >= m[0] && idx < m[1]) return m[2]; return null; };
   /* Words round an arc. curve 100 is a full ring bowing up, -100 a full ring bowing down. Each letter stands on the arc
-     of its own line (the lines share a centre), turned to it. */
+     of its own line (the lines share a centre), turned to it, and is spaced along a ring part of the way up the letters
+     (rm): spaced along the ring they stand on, the tops of letters bowing down ran into each other. */
   function arc(g, L, T) {
     const c = cl(+L.curve || 0, -100, 100), th = Math.abs(c) / 100 * Math.PI * 2, Wm = Math.max(10, T.wmax), R = Math.max(Wm / th, Wm / (Math.PI * 2) * 1.02 + T.total), upw = c > 0, mid = T.total / 2;
     const items = []; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-    T.lines.forEach((q, i) => { g.font = fontStr(L, q.size); g.letterSpacing = '0px'; const yb = q.y + q.asc - mid, r = Math.max(q.size * 0.6, upw ? R - yb : R + yb), ls = +L.ls || 0; let x = 0, j = 0; const chars = Array.from(q.s), ws = chars.map(ch => g.measureText(ch).width + ls), tot = ws.reduce((a, b) => a + b, 0);
-      chars.forEach((ch, n) => { const u = x + ws[n] / 2 - tot / 2, ph = u / r, px = r * Math.sin(ph), py = upw ? R - r * Math.cos(ph) : -R + r * Math.cos(ph), rot = upw ? ph : -ph;
+    T.lines.forEach((q, i) => { g.font = fontStr(L, q.size); g.letterSpacing = '0px'; const yb = q.y + q.asc - mid, r = Math.max(q.size * 0.6, upw ? R - yb : R + yb), rm = Math.max(q.size * 0.45, upw ? r + q.asc * 0.25 : r - q.asc * 0.6), ls = +L.ls || 0; let x = 0, j = 0; const chars = Array.from(q.s), ws = chars.map(ch => g.measureText(ch).width + ls), tot = ws.reduce((a, b) => a + b, 0);
+      chars.forEach((ch, n) => { const u = x + ws[n] / 2 - tot / 2, ph = u / rm, px = r * Math.sin(ph), py = upw ? R - r * Math.cos(ph) : -R + r * Math.cos(ph), rot = upw ? ph : -ph;
         items.push({ q, i, s: ch, x0: -(ws[n] - ls) / 2, x: px, y: py, rot, j }); const e = q.size * 0.75; x0 = Math.min(x0, px - e); x1 = Math.max(x1, px + e); y0 = Math.min(y0, py - q.asc - 4); y1 = Math.max(y1, py + q.desc + q.size * 0.25); x += ws[n]; j += ch.length; }); });
     if (!items.length) return null; return { h: y1 - y0, w: x1 - x0, cy: (y0 + y1) / 2, each: fn => items.forEach(it => fn(it.q, it.i, it, it.x, it.y, it.rot, it.j)) };
   }
@@ -127,7 +129,7 @@ const ThumbText = (() => {
 
   /* ---------- colours on runs of letters ---------- */
   // the marks after the text changed from one wording to another (typing, deleting, pasting anywhere)
-  function shiftMarks(marks, old, neu) { if (!Array.isArray(marks) || !marks.length) return marks || []; let p = 0; const n0 = old.length, n1 = neu.length, m = Math.min(n0, n1); while (p < m && old[p] === neu[p]) p++; let s = 0; while (s < m - p && old[n0 - 1 - s] === neu[n1 - 1 - s]) s++;
+  function shiftMarks(marks, old, neu) { if (!Array.isArray(marks) || !marks.length) return Array.isArray(marks) ? marks : []; marks = marks.filter(q => Array.isArray(q)); old = String(old == null ? '' : old); neu = String(neu == null ? '' : neu); let p = 0; const n0 = old.length, n1 = neu.length, m = Math.min(n0, n1); while (p < m && old[p] === neu[p]) p++; let s = 0; while (s < m - p && old[n0 - 1 - s] === neu[n1 - 1 - s]) s++;
     const cutEnd = n0 - s, grow = n1 - n0, map = (i, end) => i <= p ? i : i >= cutEnd ? i + grow : (end ? p + Math.max(0, n1 - s - p) : p);
     return tidy(marks.map(q => [map(q[0], false), map(q[1], true), q[2]])); }
   const tidy = marks => { const out = []; marks.filter(q => q && q[1] > q[0] && q[2]).sort((x, y) => x[0] - y[0]).forEach(q => { const l = out[out.length - 1]; if (l && l[2] === q[2] && l[1] >= q[0]) l[1] = Math.max(l[1], q[1]); else out.push([q[0], q[1], q[2]]); }); return out; };

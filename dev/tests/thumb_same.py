@@ -14,7 +14,7 @@ import asyncio, base64, io, json, os, sys
 from playwright.async_api import async_playwright
 from PIL import Image, ImageChops
 OUT = sys.argv[1]; A = sys.argv[2] if len(sys.argv) > 2 else '8766'; B = sys.argv[3] if len(sys.argv) > 3 else '8765'; os.makedirs(OUT, exist_ok=True)
-JS = """async () => {
+JS = """async (extra) => {
   const blob = async n => await (await fetch('/tmp_thumb/' + n)).blob(), imp = async (n, t) => { const m = await CutMedia.importFile(new File([await blob(n)], n, { type: t || 'image/png' }), null, { builtin: true }); await CutMedia.bitmap(m.id); return m.id; };
   const me = await imp('me.png'), mask = await imp('me_mask.png'), fg = await imp('me_fg.png'), room = await imp('room.jpg', 'image/jpeg'), card = await imp('card.png'); try { await document.fonts.ready; } catch (e) { }
   let idn = 0;
@@ -35,17 +35,20 @@ JS = """async () => {
   cases.push(['photograph not cut out, turned, flipped, see through', { v: 1, fmt: '16:9', bg: bg({ c1: '#222222' }), layers: [base('image', { asset: card, x: 420, y: 250, w: 640, h: 360, rot: -8, crop: { l: 0, t: 0, r: 0, b: 0 }, adj: { br: 0, co: 0, sa: 0, wa: 0 }, cut: null, edge: { feather: 0, shrink: 0 }, outline: { on: true, c: '#ffffff', w: 10 } }, { on: true, b: 30, y: 12 }), img({ x: 900, y: 420, w: 640, h: 373, flipH: true, rot: 6, op: 0.85 }), txt({ text: 'TURNED', x: 640, y: 620, w: 600, size: 110, rot: -4, op: 0.7, stroke: { w: 8, c: '#000000' } }), shp({ shape: 'carrow', x: 1080, y: 150, w: 250, h: 190, rot: 30, flipV: true, sw: 7, depth: 8, thick: 0.2, bend: 0.5 })] }]);
   cases.push(['picture background, blurred and darkened', { v: 1, fmt: '16:9', bg: bg({ k: 'image', asset: room, blur: 8, dim: 0.35 }), layers: [img({ x: 400, y: 440, w: 760, h: 443, outline: { on: true, c: '#ffffff', w: 10 } }, { on: true, b: 40, y: 16 }), txt({ text: 'IN MY ROOM', x: 900, y: 200, w: 640, size: 120, font: 'Anton', stroke: { w: 10, c: '#000000' } })] }]);
   cases.push(['picture background, sharp', { v: 1, fmt: '1:1', bg: bg({ k: 'image', asset: room, blur: 0, dim: 0 }), layers: [txt({ text: 'SQUARE', x: 540, y: 540, w: 700, size: 180, font: 'Anton', stroke: { w: 12, c: '#000000' } })] }]);
+  // thumbnails made by random clicking in the editor as it was published (tests/fixtures/thumb_old_*.json)
+  (extra || []).forEach((cfg, i) => cases.push(['made in the published editor ' + (i + 1), cfg]));
   // once through so every font is asked for, a wait for them all to arrive, then the pictures that are compared
   const draw = (cfg) => { const [PW, PH] = Thumb.dims(cfg), c = document.createElement('canvas'); c.width = PW; c.height = PH; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, PW, PH); Thumb.render(g, JSON.parse(JSON.stringify(cfg)), PW, PH, { clean: true }); return c; };
   cases.forEach(q => draw(q[1])); for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 150)); const fonts = [...new Set(cases.flatMap(q => q[1].layers.filter(L => L.k === 'text').map(L => L.font)))]; if (fonts.every(f => document.fonts.check('700 40px "' + f + '"') || document.fonts.check('400 40px "' + f + '"')) && i > 6) break; } try { await document.fonts.ready; } catch (e) { }
   cases.forEach(q => draw(q[1])); await new Promise(r => setTimeout(r, 300));
   return cases.map(([name, cfg]) => [name, draw(cfg).toDataURL('image/png')]); }"""
+FIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures'); EXTRA = [json.load(open(os.path.join(FIX, f))) for f in sorted(os.listdir(FIX)) if f.startswith('thumb_old_')] if os.path.isdir(FIX) else []
 ONLY = os.environ.get('ONLY', '')
 if ONLY: JS = JS.replace('  // once through so every font', '  cases.splice(0, cases.length, ...cases.filter(q => q[0].indexOf(' + json.dumps(ONLY) + ') >= 0));\n  // once through so every font')
 async def shots(p, port):
     b = await p.chromium.launch(args=['--no-proxy-server']); pg = await b.new_page(viewport={'width': 1300, 'height': 800}); await pg.route('**/raw.githubusercontent.com/**', lambda r: r.abort()); await pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     await pg.goto('http://127.0.0.1:' + port + '/dist/test.html'); await pg.wait_for_timeout(2500); await pg.evaluate("document.querySelector('#tabs button[data-mod=thumb]').click()"); await pg.wait_for_timeout(800)
-    r = await pg.evaluate(JS); await b.close(); return [(n, Image.open(io.BytesIO(base64.b64decode(d.split(',')[1]))).convert('RGB')) for n, d in r]
+    r = await pg.evaluate(JS, EXTRA); await b.close(); return [(n, Image.open(io.BytesIO(base64.b64decode(d.split(',')[1]))).convert('RGB')) for n, d in r]
 async def main():
     async with async_playwright() as p: a = await shots(p, A); b = await shots(p, B)
     rows = []

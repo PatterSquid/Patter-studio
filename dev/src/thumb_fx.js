@@ -27,7 +27,7 @@ const ThumbFX = (() => {
   const boxOf = sigma => Math.floor(sigma * 1.8799712059732503 + 0.5);
   const sigmaOf = sigma => { const d = boxOf(sigma); return d < 2 ? 0 : d % 2 ? Math.sqrt((d * d - 1) / 4) : Math.sqrt((2 * (d * d - 1) + (d + 1) * (d + 1) - 1) / 12); };
   function blur1(a, w, h, sigma) {
-    const d = boxOf(+sigma || 0); if (d < 2) return a; const t = new Float32Array(Math.max(w, h)), m = d >> 1, P = d % 2 ? [[m, m], [m, m], [m, m]] : [[m, m - 1], [m - 1, m], [m, m]];
+    const d = Math.min(boxOf(+sigma || 0), 2 * Math.max(w, h) + 1); if (!(d >= 2)) return a; const t = new Float32Array(Math.max(w, h)), m = d >> 1, P = d % 2 ? [[m, m], [m, m], [m, m]] : [[m, m - 1], [m - 1, m], [m, m]];
     const line = (off, step, len, rl, rr) => { const inv = 1 / (rl + rr + 1); let s = 0; for (let i = -rl; i <= rr; i++) s += i >= 0 && i < len ? a[off + i * step] : 0;
       for (let i = 0; i < len; i++) { t[i] = s * inv; const o = i - rl, n = i + rr + 1; if (o >= 0 && o < len) s -= a[off + o * step]; if (n >= 0 && n < len) s += a[off + n * step]; }
       for (let i = 0; i < len; i++) a[off + i * step] = t[i]; };
@@ -39,7 +39,7 @@ const ThumbFX = (() => {
   // the blur aimed at there (three boxes of 7 plus HR)
   const HR = 1.2, HS = Math.sqrt(12 + HR);
   function halo(src, colour, sigma, double, maxS) {
-    sigma = Math.max(0, +sigma || 0); const aim = sigmaOf(sigma) || sigma, s = cl(sigma > 6 ? HS / aim : 1, 0.04, maxS || 1), ss = s < 1 ? Math.sqrt(Math.max(0.3, aim * s * aim * s - HR)) : sigma, pad = Math.ceil(aim * s * 3) + 2;
+    sigma = cl(+sigma || 0, 0, 2000); const aim = sigmaOf(sigma) || sigma, s = cl(sigma > 6 ? HS / aim : 1, 0.04, maxS || 1), ss = s < 1 ? Math.sqrt(Math.max(0.3, aim * s * aim * s - HR)) : sigma, pad = Math.ceil(aim * s * 3) + 2;
     const w = Math.max(1, Math.round(src.width * s)), h = Math.max(1, Math.round(src.height * s)), W = w + pad * 2, H = h + pad * 2; if (W * H > 16e6) return null;
     const c = mk(W, H), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = s < 0.5 && !maxS ? 'high' : 'low'; g.drawImage(src, pad, pad, w, h);
     const im = g.getImageData(0, 0, W, H), d = im.data, a = new Float32Array(W * H); for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
@@ -91,7 +91,7 @@ const ThumbFX = (() => {
     return im;
   }
   // a blurred copy of a canvas: shrunk until the blur is small, blurred there, enlarged (sigma in the canvas's own pixels)
-  function blurred(src, sigma) {
+  function blurred(src, sigma) { sigma = cl(+sigma || 0, 0, 600);
     const s = cl(sigma > 2.5 ? 2.5 / sigma : 1, 0.03, 1), w = Math.max(1, Math.round(src.width * s)), h = Math.max(1, Math.round(src.height * s)), c = mk(w, h), g = c.getContext('2d', { willReadFrequently: true });
     g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, h); const im = g.getImageData(0, 0, w, h), d = im.data, ch = new Float32Array(w * h);
     // colours are blurred weighted by how solid they are, so a see through edge never drags in black
@@ -114,7 +114,7 @@ const ThumbFX = (() => {
 
   /* Dry brush edges: the edge is moved in and out by a noise field stretched along the stroke (the slant of the words),
      so edges go ragged and thin streaks break through near them, like paint dragged across with a stiff brush. */
-  function gritty(cv, amt, k, L) {
+  function gritty(cv, amt, k, L, ox, oy) { ox = +ox || 0; oy = +oy || 0;      // ox, oy: where the noise starts from (see makeArt), so the same edges come out whatever room is left round the drawing
     const w = cv.width, h = cv.height; if (w * h > 9e6) return; const g = cv.getContext('2d', { willReadFrequently: true }), src = g.getImageData(0, 0, w, h), d = src.data;
     const r = Math.max(1.5, (L.k === 'text' ? (+L.size || 100) * 0.05 : Math.min(L.w, L.h) * 0.07) * k * (0.4 + amt)), b = new Float32Array(w * h); for (let i = 0; i < b.length; i++) b[i] = d[i * 4 + 3]; blur1(b, w, h, r);
     let seed = 0; const sid = String(L.seed != null ? L.seed : L.id || 'g'); for (let i = 0; i < sid.length; i++) seed = (seed * 31 + sid.charCodeAt(i)) | 0;
@@ -122,7 +122,7 @@ const ThumbFX = (() => {
     const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); return (hash(xi, yi) * (1 - u) + hash(xi + 1, yi) * u) * (1 - v) + (hash(xi, yi + 1) * (1 - u) + hash(xi + 1, yi + 1) * u) * v; };
     const sk = Math.tan((+L.slant || 0) * Math.PI / 180), sc = (L.k === 'text' ? (+L.size || 100) / 200 : Math.min(L.w, L.h) / 150) * k, sx = 1 / (60 * sc), sy = 1 / (3.2 * sc), s2 = 1 / (14 * sc);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, a = d[i + 3]; if (!a) continue; const bb = b[y * w + x] / 255; if (bb > 0.985) continue;
-      const xx = x + y * sk, n = vn(xx * sx, y * sy) * 0.65 + vn(xx * s2, y * s2) * 0.35, edge = 1 - Math.abs(bb - 0.5) * 2, t = bb + (n - 0.5) * amt * 2.3 * (0.3 + edge);
+      const yy = y - oy, xx = x - ox + yy * sk, n = vn(xx * sx, yy * sy) * 0.65 + vn(xx * s2, yy * s2) * 0.35, edge = 1 - Math.abs(bb - 0.5) * 2, t = bb + (n - 0.5) * amt * 2.3 * (0.3 + edge);
       d[i + 3] = Math.round(a * Math.max(0, Math.min(1, (t - 0.42) * 7))); }
     g.putImageData(src, 0, 0);
   }

@@ -107,7 +107,7 @@ const ThumbShapes = (() => {
   const shade = (c, k) => { const [r, g, b] = hex(c); const f = v => Math.round(cl(k < 0 ? v * (1 + k) : v + (255 - v) * k, 0, 255)); return 'rgb(' + f(r) + ',' + f(g) + ',' + f(b) + ')'; };
   // draws the layer's shape at 0,0: depth, outline behind, fill (and gradient), shine
   function draw(g, L) {
-    const parts = geo(L), rule = parts.eo ? 'evenodd' : 'nonzero', sw = Math.max(0, +L.sw || 0), dep = Math.max(0, +L.depth || 0), fill = L.fill || '#e8322c', filled = L.fillOn !== false, out = L.stroke || '#ffffff';
+    const parts = geo(L), rule = parts.eo ? 'evenodd' : 'nonzero', sw = cl(+L.sw || 0, 0, 400), dep = cl(+L.depth || 0, 0, 200), fill = L.fill || '#e8322c', filled = L.fillOn !== false, out = L.stroke || '#ffffff';
     g.lineJoin = 'round'; g.lineCap = 'round';
     if (dep > 0) { const dc = L.depthC || shade(fill, -0.45), steps = Math.ceil(dep / 1.5); for (let i = steps; i >= 1; i--) { const o = dep * i / steps; g.save(); g.translate(o * 0.45, o); if (sw > 0) { g.strokeStyle = out; g.lineWidth = sw * 2; parts.forEach(q => g.stroke(q)); } g.fillStyle = dc; parts.forEach(q => g.fill(q, rule)); g.restore(); } }
     if (sw > 0) { g.strokeStyle = out; g.lineWidth = sw * 2; parts.forEach(q => g.stroke(q)); }

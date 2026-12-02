@@ -14,11 +14,7 @@ async def main():
     await pg.goto('http://127.0.0.1:8765/dist/test.html'); await pg.wait_for_timeout(2500)
     await pg.evaluate("document.querySelector('#tabs button[data-mod=thumb]').click()"); await pg.wait_for_timeout(800)
     n = await pg.evaluate("FontLib.LIST.length"); check(n > 1800, 'library has %d fonts' % n)
-    T = await pg.evaluate("Thumb._W.cfg.layers.find(L=>L.k==='text').id"); await pg.evaluate("Thumb._W.sel=%r" % T); await pg.evaluate("Thumb._W.changed()")
-    await pg.evaluate("document.querySelector('#thumbWs .th-insp') && 0"); await pg.keyboard.press('Escape'); await pg.evaluate("Thumb._W.sel=%r" % T)
-    await pg.evaluate("Thumb.activate(true)"); await pg.evaluate("(()=>{ const W=Thumb._W; W.sel=%r; })()" % T); await pg.mouse.click(10, 10)
-    await pg.evaluate("Thumb._W.sel=%r; document.querySelector('.th-rail button[data-dr=text]').click()" % T)
-    await pg.evaluate("Thumb.form(null, Thumb._W.cfg, Thumb._W.changed)"); await pg.wait_for_timeout(300)
+    T = await pg.evaluate("Thumb._W.cfg.layers.find(L=>L.k==='text').id"); await pg.evaluate("(id)=>Thumb._T.setSel([id])", T); await pg.wait_for_timeout(400)
     await pg.click('.th-fontbtn'); await pg.wait_for_timeout(2500)
     rows = await pg.evaluate("document.querySelectorAll('#fontPick .fp-row').length"); check(rows >= 40, 'thumbnail picks listed (%d)' % rows)
     styled = await pg.evaluate("[...document.querySelectorAll('#fontPick .fp-s')].filter(s=>s.style.fontFamily).length"); check(styled >= 8, 'previews drawn in their own fonts (%d)' % styled)
@@ -30,7 +26,7 @@ async def main():
     ok = await pg.evaluate("document.fonts.check('400 40px \"Bangers\"')"); check(ok, 'Bangers loaded')
     kept = await pg.evaluate("new Promise(r=>{ const q=indexedDB.open('patter-fonts'); q.onsuccess=()=>{ const t=q.result.transaction('f').objectStore('f').getAllKeys(); t.onsuccess=()=>r(t.result); }; })"); check(any('Bangers' in k for k in kept), 'kept on the computer ' + str(kept))
     # weights: Oswald has seven
-    await pg.evaluate("(()=>{ const L=Thumb._W.cfg.layers.find(L=>L.k==='text'); L.font='Oswald'; L.weight=700; Thumb._W.changed(); Thumb.form(null, Thumb._W.cfg, Thumb._W.changed); })()"); await pg.wait_for_timeout(1500)
+    await pg.evaluate("(()=>{ const L=Thumb._W.cfg.layers.find(L=>L.k==='text'); L.font='Oswald'; L.weight=700; Thumb._T.changed(true); })()"); await pg.wait_for_timeout(1500)
     nw = await pg.evaluate("document.querySelectorAll('.th-fontpick select option').length"); check(nw >= 5, 'Oswald weights to choose (%d)' % nw)
     await pg.screenshot(path=OUT + '/tab.png')
     # video text in a library font, drawn by the export helpers like the page

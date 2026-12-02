@@ -110,9 +110,10 @@ const ThumbCore = (() => {
     const sw = src.width, sh = src.height, sx = (c.l || 0) * sw, sy = (c.t || 0) * sh, cw = Math.max(1, sw * (1 - (c.l || 0) - (c.r || 0))), ch = Math.max(1, sh * (1 - (c.t || 0) - (c.b || 0)));
     // made at the very size it shows on the screen (so it is laid on with a plain copy), never past half as big again as the photograph itself
     let tw = Math.min(2880, Math.max(24, Math.round(L.w * k))); if (half) tw = Math.max(24, tw >> 1);
-    const sc = Math.min(1.5, tw / cw), W = Math.max(1, Math.round(cw * sc)), H = Math.max(1, Math.round(W * L.h / Math.max(1, L.w))), px = W / Math.max(1, L.w);
+    const sc = Math.min(1.5, tw / cw), W0 = Math.max(1, Math.round(cw * sc)), H0 = Math.max(1, W0 * L.h / Math.max(1, L.w)), fit = Math.min(1, 8000 / H0, Math.sqrt(16e6 / (W0 * H0)));   // a freak shape (a sliver miles tall) is made smaller, never a canvas too big to make
+    const W = Math.max(1, Math.round(W0 * fit)), H = Math.max(1, Math.round(H0 * fit)), px = W / Math.max(1, L.w);
     // 1: cropped, cut out
-    const fe = cut ? r1((+E2.feather || 0) * px) : 0, shr = cut ? r1((+E2.shrink || 0) * px) : 0, aK = [L.asset, cut && cut.mask, cut && cut.fg, c.l, c.t, c.r, c.b, W, H, fe, shr].join('|');
+    const fe = cut ? r1(cl(+E2.feather || 0, 0, 100) * px) : 0, shr = cut ? r1(cl(+E2.shrink || 0, 0, 100) * px) : 0, aK = [L.asset, cut && cut.mask, cut && cut.fg, c.l, c.t, c.r, c.b, W, H, fe, shr].join('|');
     if (M.aK !== aK) { const cv = mk(W, H), g = cv.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
       if (cut) { g.drawImage(fg, sx / sw * fg.width, sy / sh * fg.height, cw / sw * fg.width, ch / sh * fg.height, 0, 0, W, H);
         const mc = mk(W, H), mg = mc.getContext('2d', { willReadFrequently: true }); mg.imageSmoothingQuality = 'high'; mg.drawImage(m, sx / sw * m.width, sy / sh * m.height, cw / sw * m.width, ch / sh * m.height, 0, 0, W, H);
@@ -131,7 +132,7 @@ const ThumbCore = (() => {
     // 4: the sticker edge: everything within its width of the picture, in its colour, behind it. How far every pixel is from
     // the picture's edge is worked out once and kept (it only changes with the crop, the cut out and the frame), with room
     // for the widest edge, so a new width or colour is only a pass over the pixels
-    const on = O.on && +O.w > 0, R = on ? (+O.w) * px : 0, pad = on ? Math.ceil(R) + 2 : 0, dK = on ? r1(R) + '|' + O.c : '';
+    const on = O.on && +O.w > 0, R = on ? cl(+O.w, 0, 60) * px : 0, pad = on ? Math.ceil(R) + 2 : 0, dK = on ? r1(R) + '|' + O.c : '';
     if (M.dK !== dK) { if (!on) M.d = M.c; else { const big = Math.ceil(60 * px) + 2, fw = W + big * 2, fh = H + big * 2, fK = aK + '|' + cK;
         if (M.fK !== fK || !M.f) { const t = mk(fw, fh), tg = t.getContext('2d', { willReadFrequently: true }); tg.drawImage(M.c, big, big); const d = tg.getImageData(0, 0, fw, fh).data, a = new Float32Array(fw * fh); for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] >= 128 ? 0 : 1e9; FX.edt(a, fw, fh); for (let i = 0; i < a.length; i++) a[i] = Math.sqrt(a[i]); M.f = a; M.fK = fK; }
         const w2 = W + pad * 2, h2 = H + pad * 2, oc = mk(w2, h2), og = oc.getContext('2d', { willReadFrequently: true }), od = og.createImageData(w2, h2), col = FX.hexRgb(O.c || '#ffffff'), o = big - pad, a = M.f, q = od.data, lim = R + 0.5;
@@ -161,8 +162,47 @@ const ThumbCore = (() => {
       g.setLineDash([18, 12]); g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 4; TT.rr(g, -L.w / 2, -L.h / 2, L.w, L.h, 18); g.fillStyle = 'rgba(255,255,255,0.06)'; g.fill(); g.stroke(); g.setLineDash([]);
       g.fillStyle = 'rgba(255,255,255,0.75)'; g.font = '600 ' + Math.max(18, Math.min(34, L.w / 14)) + 'px Arial, sans-serif'; g.textAlign = 'center'; g.fillText(L.asset ? 'Loading…' : 'Drop a picture here', 0, -6);
       if (!L.asset) { g.font = Math.max(14, Math.min(24, L.w / 20)) + 'px Arial, sans-serif'; g.fillText('or double click to choose one', 0, 26); } }
-    if (+L.grit > 0) FX.gritty(cv, +L.grit, kk, L);
+    // brush edges come from a noise field counted from the corner of the picture the editor used to make for the layer
+    // (less room round slanted words than now), so a thumbnail made before keeps the very edges it had
+    if (+L.grit > 0) { const mo = L.k === 'text' ? 2 * ((+(L.stroke || {}).w || 0) + (+(L.stroke2 || {}).w || 0)) + (+L.size || 100) * 0.4 + (+(L.depth || {}).d || 0) * 1.2 : m; FX.gritty(cv, +L.grit, kk, L, cv.width / 2 - (L.w + mo * 2) * kk / 2, cv.height / 2 - (L.h + mo * 2) * kk / 2); }
     return { cv, x: -cv.width / kk / 2, y: -cv.height / kk / 2, w: cv.width / kk, h: cv.height / kk, slot: L.k === 'image' };
+  }
+  /* Mends a thumbnail in place so that one from a damaged or hand edited project file still opens: only values that are
+     plainly wrong are touched (a layer that is not a layer, a number that is not a number or is absurd, a list where a
+     value belongs), so a good thumbnail comes out exactly as it went in. Returns how many values it changed. Called as
+     thumbnails load (Repair.clip) and when the editor opens one. */
+  function mend(cfg) {
+    let n = 0; if (!cfg || typeof cfg !== 'object') return 0; const plain = v => v !== null && typeof v === 'object' && !Array.isArray(v), fin = v => typeof v === 'number' && isFinite(v);
+    // a number: kept if it is one, read if it is one written as text, else dropped (or set to d when it has to be there); held between lo and hi
+    const num = (o, k, lo, hi, d) => { if (!(k in o)) { if (d !== undefined) { o[k] = d; n++; } return; } let v = o[k]; if (!fin(v)) { const t = typeof v === 'string' && v.trim() !== '' ? +v : NaN; if (fin(t)) v = t; else { if (d === undefined) delete o[k]; else o[k] = d; n++; return; } o[k] = v; n++; } if (v < lo || v > hi) { o[k] = Math.max(lo, Math.min(hi, v)); n++; } };
+    const str = (o, k, d) => { if (k in o && typeof o[k] !== 'string') { if (d === undefined) delete o[k]; else o[k] = d; n++; } };
+    const grp = (o, k, nums, strs) => { if (!(k in o)) return; const v = o[k]; if (v == null && k === 'cut') return; if (!plain(v)) { delete o[k]; n++; return; } (nums || []).forEach(q => num(v, q[0], q[1], q[2])); (strs || []).forEach(q => str(v, q)); };
+    if (!DIMS[cfg.fmt]) { cfg.fmt = '16:9'; n++; } const [PW, PH] = DIMS[cfg.fmt];
+    if (!plain(cfg.bg)) { cfg.bg = BG0(); n++; } else { const B = cfg.bg; ['k', 'c1', 'c2', 'asset'].forEach(k => str(B, k, BG0()[k])); num(B, 'ang', -3600, 3600); num(B, 'blur', 0, 200); num(B, 'dim', 0, 1); }
+    if (!Array.isArray(cfg.layers)) { cfg.layers = []; n++; }
+    const keep = cfg.layers.filter(L => plain(L) && (L.k === 'image' || L.k === 'text' || L.k === 'shape')); if (keep.length !== cfg.layers.length) { cfg.layers = keep; n++; }
+    const ids = new Set();
+    for (const L of keep) {
+      if (typeof L.id !== 'string' || !L.id || ids.has(L.id)) { L.id = nid(); n++; } ids.add(L.id);
+      num(L, 'x', -1e5, 1e5, PW / 2); num(L, 'y', -1e5, 1e5, PH / 2); num(L, 'w', 1, 2e4, 400); if (L.k !== 'text') num(L, 'h', 1, 2e4, 300); else num(L, 'h', 0, 1e5);
+      num(L, 'rot', -1e5, 1e5); num(L, 'op', 0, 1); str(L, 'group'); str(L, 'name'); num(L, 'grit', 0, 1);
+      grp(L, 'shadow', [['b', 0, 400], ['x', -2000, 2000], ['y', -2000, 2000], ['o', 0, 1]], ['c']); grp(L, 'glow', [['b', 0, 400]], ['c']);
+      if (L.k === 'image') { str(L, 'asset', ''); str(L, 'look'); num(L, 'lookAmt', 0, 1);
+        if ('crop' in L) { const c = L.crop; if (!plain(c) || ['l', 't', 'r', 'b'].some(k => k in c && !(fin(c[k]) && c[k] >= 0 && c[k] < 1)) || (c.l || 0) + (c.r || 0) > 0.98 || (c.t || 0) + (c.b || 0) > 0.98) { L.crop = { l: 0, t: 0, r: 0, b: 0 }; n++; } }
+        if ('cut' in L && L.cut !== null && !(plain(L.cut) && typeof L.cut.mask === 'string' && typeof L.cut.fg === 'string')) { L.cut = null; n++; }
+        grp(L, 'adj', ['br', 'co', 'sa', 'wa', 'ti', 'fa', 'vi', 'sh'].map(k => [k, -1, 1]).concat([['bl', 0, 100]])); grp(L, 'edge', [['feather', 0, 100], ['shrink', 0, 100]]); grp(L, 'outline', [['w', 0, 60]], ['c']);
+        if ('frame' in L && !(plain(L.frame) && typeof L.frame.k === 'string')) { delete L.frame; n++; } else if (L.frame) num(L.frame, 'r', 0, 1e4);
+        if ('box' in L && !(plain(L.box) && ['x', 'y', 'w', 'h'].every(k => fin(L.box[k])))) { delete L.box; n++; } }
+      else if (L.k === 'text') { if (typeof L.text !== 'string') { L.text = L.text == null || typeof L.text === 'object' ? '' : String(L.text); n++; } str(L, 'font', 'Oswald'); num(L, 'size', 4, 4000, 100); num(L, 'weight', 0, 1000); num(L, 'lh', 0.3, 4); num(L, 'ls', -200, 400); num(L, 'slant', -60, 60); num(L, 'curve', -100, 100); num(L, 'gang', -3600, 3600); str(L, 'align'); str(L, 'fill2');
+        if ('cols' in L) { const c = Array.isArray(L.cols) ? L.cols.filter(v => typeof v === 'string' && v) : null; if (!c || !c.length) { L.cols = ['#ffffff']; n++; } else if (c.length !== L.cols.length) { L.cols = c; n++; } }
+        if ('marks' in L) { if (!Array.isArray(L.marks)) { delete L.marks; n++; } else { const m = L.marks.filter(q => Array.isArray(q) && fin(q[0]) && fin(q[1]) && q[1] > q[0] && typeof q[2] === 'string'); if (m.length !== L.marks.length) { L.marks = m; n++; } } }
+        grp(L, 'stroke', [['w', 0, 400]], ['c']); grp(L, 'stroke2', [['w', 0, 400]], ['c']); grp(L, 'box', [['pad', 0, 1000], ['r', 0, 1000], ['op', 0, 1]], ['c']); grp(L, 'depth', [['d', 0, 200]], ['c']);
+        grp(L, 'echo', [['n', 1, 6], ['x', -500, 500], ['y', -500, 500], ['o', 0, 1]], ['c']); grp(L, 'split', [['d', 0, 500]], ['c1', 'c2']); }
+      else { str(L, 'shape', 'rect'); ['fill', 'stroke', 'fill2', 'depthC'].forEach(k => str(L, k)); num(L, 'sw', 0, 400); num(L, 'depth', 0, 200); num(L, 'r', 0, 1e4); num(L, 'thick', 0, 1); num(L, 'bend', -3, 3); num(L, 'tail', 0, 1); num(L, 'rough', 0, 1); num(L, 'pw', 0, 2000);
+        if ('seed' in L && !(fin(L.seed) || typeof L.seed === 'string')) { delete L.seed; n++; }
+        if ('pts' in L) { const ok = Array.isArray(L.pts) ? L.pts.filter(q => Array.isArray(q) && fin(q[0]) && fin(q[1]) && Math.abs(q[0]) < 100 && Math.abs(q[1]) < 100) : null; if (!ok || ok.length < 2) { delete L.pts; n++; } else if (ok.length !== L.pts.length) { L.pts = ok; n++; } } }
+    }
+    return n;
   }
   const makeCache = () => ({ m: new Map(), tick: 0, stale: false, bg: null });
   const kq = k => Math.max(0.02, Math.round(k * 1e4) / 1e4);
@@ -198,7 +238,7 @@ const ThumbCore = (() => {
     else if (B.k === 'radial') { const gr = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.hypot(W, H) / 2); gr.addColorStop(0, B.c1 || '#fff'); gr.addColorStop(1, B.c2 || '#000'); g.fillStyle = gr; }
     else g.fillStyle = B.c1 || '#000000';
     g.fillRect(0, 0, W, H);
-    if (B.k === 'image') { const b = bmOf(B.asset); if (b) { const bl = +B.blur || 0, key = [B.asset, bl, Math.round(W * k), Math.round(H * k)].join('|'); let C = cache && cache.bg && cache.bg.key === key ? cache.bg : null;
+    if (B.k === 'image') { const b = bmOf(B.asset); if (b) { const bl = cl(+B.blur || 0, 0, 200), key = [B.asset, bl, Math.round(W * k), Math.round(H * k)].join('|'); let C = cache && cache.bg && cache.bg.key === key ? cache.bg : null;
         if (!C) { const w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k)), s = Math.max(w / b.width, h / b.height), e = Math.ceil(bl * k * 3); let cv = mk(w + e * 2, h + e * 2); const cg = cv.getContext('2d', { willReadFrequently: true }); cg.imageSmoothingQuality = 'high'; cg.drawImage(b, (w - b.width * s) / 2 + e - e, (h - b.height * s) / 2 + e - e, b.width * s + e * 2, b.height * s + e * 2);
           if (bl > 0.1) { const q = FX.blurred(cv, bl * k); cg.globalCompositeOperation = 'copy'; cg.drawImage(q, 0, 0, cv.width, cv.height); cg.globalCompositeOperation = 'source-over'; } C = { key, cv, e }; if (cache) cache.bg = C; }
         g.imageSmoothingQuality = 'high'; g.drawImage(C.cv, C.e, C.e, C.cv.width - C.e * 2, C.cv.height - C.e * 2, 0, 0, W, H); }
@@ -242,5 +282,5 @@ const ThumbCore = (() => {
   function paintAt(e, L, q) { try { const A = e && e.art; if (!A || !A.cv) return true; if (!e.alpha) { const s = Math.min(1, 200 / Math.max(A.cv.width, A.cv.height)), c = mk(A.cv.width * s, A.cv.height * s), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(A.cv, 0, 0, c.width, c.height); e.alpha = { d: g.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height }; }
       const fx = e.fx || 1, fy = e.fy || 1, u = (q[0] * (L.flipH ? -1 : 1) / fx - A.x) / A.w, v = (q[1] * (L.flipV ? -1 : 1) / fy - A.y) / A.h, x = Math.floor(u * e.alpha.w), y = Math.floor(v * e.alpha.h);
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < e.alpha.w && yy < e.alpha.h && e.alpha.d[(yy * e.alpha.w + xx) * 4 + 3] > 40) return true; } return false; } catch (err) { return true; } }
-  return { DIMS, dims, nid, FX0, BG0, newImage, newText, newShape, defaults, TEMPLATES, slotify, applyTemplate, bmOf, aspectOf, fitImage, trimToSubject, sizeOf, makeCache, render, renderAt, corners, local, toPage, boxOf, paintAt, okLayer, sigOf };
+  return { DIMS, dims, nid, FX0, BG0, newImage, newText, newShape, defaults, TEMPLATES, slotify, applyTemplate, bmOf, aspectOf, fitImage, trimToSubject, sizeOf, makeCache, render, renderAt, corners, local, toPage, boxOf, paintAt, okLayer, sigOf, mend };
 })();

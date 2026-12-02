@@ -71,6 +71,7 @@ const Repair = (() => {
     }
     let leave = null; if (typeof M.legacy === 'function') { try { leave = M.legacy(cfg, depth || 0); } catch (e) { } }   // a tab's own say on settings from an older version: what must not be filled in, so they stay as they were
     n += fix(cfg, M.defaults(), k === 'studio' ? ['shows'] : leave);
+    if (typeof M.mend === 'function') { try { n += M.mend(cfg) || 0; } catch (e) { } }   // a tab's own mending of what the example settings cannot describe (the layers of a thumbnail)
     if ((k === 'story' || k === 'broll') && Array.isArray(cfg.scenes)) cfg.scenes.forEach(sc => {
       if (!sc || sc.type === 'travel') return;
       ['people', 'acts'].forEach(f => { if (!Array.isArray(sc[f])) { sc[f] = []; n++; } });

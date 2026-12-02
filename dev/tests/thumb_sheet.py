@@ -1,0 +1,39 @@
+"""Contact sheets of what the Thumbnail tab can draw, to look at: python3 tests/thumb_sheet.py OUT [port] [names]
+(names: looks, effects, frames, grades, shapes, arcs, mixed). Each sheet is one thumbnail made of many layers and drawn by
+Thumb.render, so it is what an export would be. Needs dev/tmp_thumb/ (tests/thumb_fixtures.py)."""
+import asyncio, base64, os, sys
+from playwright.async_api import async_playwright
+OUT = sys.argv[1]; PORT = sys.argv[2] if len(sys.argv) > 2 else '8765'; ONLY = sys.argv[3].split(',') if len(sys.argv) > 3 else None; os.makedirs(OUT, exist_ok=True)
+JS = """async () => {
+  const blob = async n => await (await fetch('/tmp_thumb/' + n)).blob(), imp = async (n, t) => { const m = await CutMedia.importFile(new File([await blob(n)], n, { type: t || 'image/png' }), null, { builtin: true }); await CutMedia.bitmap(m.id); return m.id; };
+  const me = await imp('me.png'), mask = await imp('me_mask.png'), fg = await imp('me_fg.png'), room = await imp('room.jpg', 'image/jpeg'), C = ThumbCore, P = ThumbPanels, sheets = [];
+  const bg = o => Object.assign(C.BG0(), o), cell = (i, cols, rows) => { const w = 1280 / cols, h = 720 / rows; return [w * (i % cols + 0.5), h * (Math.floor(i / cols) + 0.5), w, h]; };
+  const clone = o => JSON.parse(JSON.stringify(o));
+  // every ready made look for words
+  { const ks = Object.keys(P.TEXTS), layers = []; ks.forEach((k, i) => { const [x, y, w, h] = cell(i, 4, 5), o = clone(P.TEXTS[k].o), s = Math.min((w - 30) / (o.w || 600), 0.42); const L = C.newText(Object.assign(o, { x, y, w: (o.w || 600) * s, size: o.size * s })); ['stroke', 'stroke2'].forEach(q => { if (L[q] && L[q].w) L[q].w *= s; }); if (L.depth && L.depth.d) L.depth.d *= s; if (L.echo && L.echo.on) { L.echo.x *= s; L.echo.y *= s; } if (L.split && L.split.on) L.split.d *= s; if (L.glow && L.glow.on) L.glow.b *= s; if (L.box && L.box.on) { L.box.pad *= s; L.box.r *= s; } layers.push(L); }); sheets.push(['looks', { v: 1, fmt: '16:9', bg: bg({ k: 'grad', c1: '#1d2b4f', c2: '#3a0f2e', ang: 30 }), layers }]); }
+  // every one press effect on the same word
+  { const layers = []; P.EFFECTS.forEach(([k, n, fn], i) => { const [x, y, w] = cell(i, 4, 3), L = C.newText({ text: 'PATTER', font: 'Anton', cols: ['#ffffff'], size: 96, x, y: y - 14, w: w - 40 }); Object.assign(L, clone(fn(L))); layers.push(L, C.newText({ text: n, upper: false, font: 'Oswald', size: 24, x, y: y + 78, w: w - 20, cols: ['#b9c6dd'] })); }); sheets.push(['effects', { v: 1, fmt: '16:9', bg: bg({ k: 'grad', c1: '#26324d', c2: '#101827', ang: 90 }), layers }]); }
+  // a photograph in every frame, then cut out in a few
+  { const layers = []; ThumbShapes.FRAMES.forEach(([k, n], i) => { const [x, y, w, h] = cell(i, 4, 3), L = C.newImage({ asset: me, x, y, w: w - 60, h: h - 50, frame: { k, r: 0.2 }, outline: { on: i % 2 === 1, c: '#ffffff', w: 8 }, shadow: { on: true, c: '#000000', b: 24, x: 0, y: 8, o: 0.7 } }); layers.push(L); }); sheets.push(['frames', { v: 1, fmt: '16:9', bg: bg({ k: 'grad', c1: '#c4161c', c2: '#0b3d91', ang: 20 }), layers }]); }
+  // every colour look on the photograph
+  { const layers = []; ThumbFX.LOOKS.forEach(([k, n], i) => { const [x, y, w, h] = cell(i, 5, 3), L = C.newImage({ asset: me, x, y: y - 10, w: w - 16, h: (w - 16) * 0.5625, look: k, lookAmt: 1 }); layers.push(L, C.newText({ text: n, upper: false, font: 'Oswald', size: 22, x, y: y + h / 2 - 22, w: w - 20, cols: ['#ffffff'] })); }); sheets.push(['grades', { v: 1, fmt: '16:9', bg: bg({ c1: '#111111' }), layers }]); }
+  // every shape in the drawer
+  { const layers = [], all = []; ThumbShapes.PRESETS.forEach(g => (g.items || g[1] || []).forEach(it => all.push(it))); all.forEach((it, i) => { const [x, y, w, h] = cell(i, 8, 5), o = clone(Array.isArray(it) ? it[1] : it.o || it), s = Math.min((w - 30) / (o.w || 300), (h - 30) / (o.h || 200)); const L = C.newShape(Object.assign(o, { x, y, w: (o.w || 300) * s, h: (o.h || 200) * s })); if (L.sw) L.sw = Math.max(2, L.sw * s); if (L.depth) L.depth *= s; layers.push(L); }); sheets.push(['shapes', { v: 1, fmt: '16:9', bg: bg({ c1: '#1d2b4f' }), layers }]); }
+  // words round an arc, with everything that can be on them
+  { const layers = []; [[-60, {}], [-25, { stroke: { w: 8, c: '#000000' } }], [25, { stroke: { w: 6, c: '#000000' }, stroke2: { w: 6, c: '#ffffff' } }], [60, { depth: { d: 8, c: '#7a0d0d' }, stroke: { w: 4, c: '#000000' } }], [100, { echo: { on: true, n: 3, x: 5, y: 5, o: 0.5, c: '' } }], [-100, { split: { on: true, d: 5, c1: '#00e5ff', c2: '#ff2bd6' } }], [40, { fill2: '#ff9d00', cols: ['#fff3a8'], stroke: { w: 6, c: '#3a1d00' } }], [-40, { marks: [[6, 9, '#ffe14d']], stroke: { w: 6, c: '#000000' } }], [30, { hollow: true, stroke: { w: 4, c: '#ffffff' } }]].forEach(([cv, o], i) => { const [x, y, w] = cell(i, 3, 3); layers.push(C.newText(Object.assign({ text: 'ROUND THE BEND', font: 'Oswald', cols: ['#ffffff'], size: 54, x, y, w: w - 60, curve: cv }, o))); }); sheets.push(['arcs', { v: 1, fmt: '16:9', bg: bg({ k: 'radial', c1: '#3b4d7a', c2: '#101827' }), layers }]); }
+  // a finished thumbnail using the new things together
+  { const layers = [C.newShape({ shape: 'slab', x: 330, y: 360, w: 760, h: 760, fill: '#e8322c', fill2: '#7a0d0d', sw: 0 }), C.newImage({ asset: me, cut: { mask, fg, on: true }, x: 900, y: 420, w: 860, h: 501, outline: { on: true, c: '#ffffff', w: 12 }, shadow: { on: true, c: '#000000', b: 40, x: 0, y: 14, o: 0.7 }, look: 'punchy', lookAmt: 1 }), C.newText({ text: 'THEY\\nLIED', font: 'Anton', cols: ['#ffffff', '#ffe14d'], fit: true, size: 190, x: 300, y: 300, w: 480, stroke: { w: 12, c: '#000000' }, shadow: { on: true, c: '#000000', b: 0, x: 8, y: 8, o: 0.9 } }), C.newText({ text: 'and here is the proof', upper: false, font: 'Permanent Marker', cols: ['#ffffff'], size: 54, x: 300, y: 590, w: 520, rot: -5, stroke: { w: 6, c: '#000000' } }), C.newShape({ shape: 'pen', x: 470, y: 640, w: 240, h: 90, fill: '#ffe14d', pts: [[-0.5, -0.3], [-0.3, 0.2], [0, 0.4], [0.3, 0.1], [0.5, -0.4]], pw: 12, head: true, taper: true, sw: 0 }), C.newImage({ asset: room, x: 1130, y: 130, w: 220, h: 220, frame: { k: 'circle', r: 0.2 }, outline: { on: true, c: '#ffe14d', w: 8 }, look: 'warm', lookAmt: 1 })]; sheets.push(['mixed', { v: 1, fmt: '16:9', bg: bg({ k: 'image', asset: room, blur: 10, dim: 0.45 }), layers }]); }
+  const draw = cfg => { const c = document.createElement('canvas'); c.width = 1280; c.height = 720; Thumb.render(c.getContext('2d'), cfg, 1280, 720, { clean: true }); return c; };
+  sheets.forEach(s => draw(s[1])); for (let i = 0; i < 30; i++) { await new Promise(r => setTimeout(r, 200)); if (typeof FontLib !== 'undefined' && FontLib.idle) await FontLib.idle(); if (i > 8) break; } try { await document.fonts.ready; } catch (e) { }
+  sheets.forEach(s => draw(s[1])); await new Promise(r => setTimeout(r, 400));
+  return sheets.map(([n, cfg]) => [n, draw(cfg).toDataURL('image/png')]); }"""
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(args=['--no-proxy-server']); pg = await b.new_page(viewport={'width': 1300, 'height': 800}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.route('**/raw.githubusercontent.com/**', lambda r: r.abort()); await pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
+        await pg.goto('http://127.0.0.1:' + PORT + '/dist/test.html'); await pg.wait_for_timeout(2500); await pg.evaluate("document.querySelector('#tabs button[data-mod=thumb]').click()"); await pg.wait_for_timeout(800)
+        for n, d in await pg.evaluate(JS):
+            if ONLY and n not in ONLY: continue
+            open(os.path.join(OUT, n + '.png'), 'wb').write(base64.b64decode(d.split(',')[1])); print('saved', n + '.png')
+        print('page errors', errs); await b.close()
+asyncio.run(main())

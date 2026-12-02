@@ -1,10 +1,11 @@
 # The Thumbnail tab's background remover end to end: download (from a local copy), cut a picture out on the graphics
 # card (SwiftShader WebGPU here), the edge and colour clean up, fix by hand, save as JPG. Needs dev/tmp_cutout/ (a copy of
-# cutout/ with a full precision model, since SwiftShader has no 16 bit floats) and a picture in it.
+# cutout/ with a full precision model, since SwiftShader has no 16 bit floats) and a picture in it: links to every file
+# in ../cutout/ plus tmp_thumb/me.png do (the repo's folder has the full precision model beside the 16 bit one).
 import asyncio, sys, os, json, time
 from playwright.async_api import async_playwright
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/thumb_cut'; os.makedirs(OUT, exist_ok=True)
-PIC = sys.argv[2] if len(sys.argv) > 2 else 'astronaut.png'
+PIC = sys.argv[2] if len(sys.argv) > 2 else 'me.png'
 MODEL = sys.argv[3] if len(sys.argv) > 3 else ''   # e.g. f_astronaut/: a stand-in model that gives the real model's mask, to test the rest quickly
 async def main():
   async with async_playwright() as p:
@@ -25,13 +26,13 @@ async def main():
       if st['cut'] or 'failed' in (st['say'] or ''): r = st; break
     print('cut', r, round(time.time() - t0), 's'); await pg.wait_for_timeout(1500); await pg.screenshot(path=OUT + '/cut.png')
     # fix by hand: Remove a stroke across the face, Done, then the mask has less in it; then tidy stray bits
-    R = await pg.evaluate("(()=>{const r=document.querySelector('.th-ov').getBoundingClientRect(); return [r.x,r.y,r.width,r.height]})()"); k = R[2] / 1280
+    at = lambda x, y: pg.evaluate("(p)=>Thumb._toScr(p)", [x, y])
     L = await pg.evaluate("(()=>{const L=Thumb._W.cfg.layers.find(q=>q.k==='image'); return {x:L.x,y:L.y,w:L.w,h:L.h,mask:L.cut.mask}})()")
     await pg.evaluate("[...document.querySelectorAll('.th-insp button')].find(b=>/Fix by hand/.test(b.textContent)).click()"); await pg.wait_for_timeout(800)
-    await pg.evaluate("[...document.querySelectorAll('.th-insp .st-seg button')].find(b=>b.textContent==='Remove').click()"); await pg.wait_for_timeout(200)
-    x0, y0 = R[0] + (L['x'] - L['w'] * 0.3) * k, R[1] + (L['y'] - L['h'] * 0.25) * k
-    await pg.mouse.move(x0, y0); await pg.mouse.down(); await pg.mouse.move(x0 + L['w'] * 0.6 * k, y0, steps=12); await pg.mouse.up(); await pg.wait_for_timeout(300); await pg.screenshot(path=OUT + '/brush.png')
-    await pg.evaluate("[...document.querySelectorAll('.th-insp button')].find(b=>b.textContent==='Done').click()")
+    await pg.evaluate("[...document.querySelectorAll('.th-bar .st-seg button')].find(b=>b.textContent==='Remove').click()"); await pg.wait_for_timeout(200)
+    x0, y0 = await at(L['x'] - L['w'] * 0.3, L['y'] - L['h'] * 0.25); x1, y1 = await at(L['x'] + L['w'] * 0.3, L['y'] - L['h'] * 0.25)
+    await pg.mouse.move(x0, y0); await pg.mouse.down(); await pg.mouse.move(x1, y1, steps=12); await pg.mouse.up(); await pg.wait_for_timeout(300); await pg.screenshot(path=OUT + '/brush.png')
+    await pg.evaluate("[...document.querySelectorAll('.th-bar button')].find(b=>b.textContent==='Done').click()")
     for i in range(60):
       await pg.wait_for_timeout(1000); m2 = await pg.evaluate("Thumb._W.cfg.layers.find(q=>q.k==='image').cut.mask")
       if m2 != L['mask']: break

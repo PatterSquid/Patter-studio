@@ -63,7 +63,7 @@ const Thumb = (() => {
     const line = (a, b) => { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }, poly = pts => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); };
     if (W.grid && !W.brush) { g.save(); g.strokeStyle = 'rgba(255,255,255,0.28)'; g.lineWidth = 1; for (const f of [1 / 3, 2 / 3]) { line(toScr([PW * f, 0]), toScr([PW * f, PH])); line(toScr([0, PH * f]), toScr([PW, PH * f])); } g.setLineDash([5, 5]); g.strokeStyle = 'rgba(255,255,255,0.2)'; line(toScr([PW / 2, 0]), toScr([PW / 2, PH])); line(toScr([0, PH / 2]), toScr([PW, PH / 2])); g.restore(); }
     if (W.safe && W.cfg.fmt === '16:9' && !W.brush && !W.crop) { // where YouTube puts the video's length
-      const a = toScr([PW - 150, PH - 74]), s = W.k; g.save(); g.fillStyle = 'rgba(0,0,0,0.55)'; TT.rr(g, a[0], a[1], 128 * s, 52 * s, 8 * s); g.fill(); g.fillStyle = 'rgba(255,255,255,0.8)'; g.font = '600 ' + 30 * s + 'px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('8:29', a[0] + 64 * s, a[1] + 27 * s); g.restore(); }
+      const a = toScr([PW - 150, PH - 74]), s = W.k; g.save(); g.fillStyle = 'rgba(0,0,0,0.45)'; TT.rr(g, a[0], a[1], 128 * s, 52 * s, 8 * s); g.fill(); g.setLineDash([4, 3]); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,0.55)'; g.stroke(); g.setLineDash([]); g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = '600 ' + 30 * s + 'px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('8:29', a[0] + 64 * s, a[1] + 27 * s); g.restore(); }
     if (W.brush || W.crop) { if (W.crop) cropOverlay(g); placeFloat(null); return; }
     for (const q of W.guides) { g.save(); g.strokeStyle = '#ff3fb4'; g.lineWidth = 1; if (q.x != null) line(toScr([q.x, q.a]), toScr([q.x, q.b])); else line(toScr([q.a, q.y]), toScr([q.b, q.y])); g.restore(); }
     if (W.pen && W.pen.pts && W.pen.pts.length > 1) { g.save(); g.strokeStyle = W.pen.c; g.lineWidth = Math.max(1, W.pen.w * W.k); g.lineCap = g.lineJoin = 'round'; g.beginPath(); W.pen.pts.forEach((p, i) => { const s = toScr(p); i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]); }); g.stroke(); g.restore(); }
@@ -190,7 +190,10 @@ const Thumb = (() => {
     if (L && !String(L.text || '').trim()) { W.cfg.layers = Ls().filter(x => x !== L); W.sel = []; changed(true); return; }
     if (L && (L.text !== Ed.t0 || JSON.stringify(L.marks || []) !== Ed.m0)) changed(true); else { P().panels(); P().bar(); } redraw(); }
   function wireIme() { const ime = W.ime;
-    ime.addEventListener('input', () => { const Ed = W.edit, L = Ed && byId(Ed.id); if (!L) return; const old = String(L.text == null ? '' : L.text), neu = ime.value; if (Array.isArray(L.marks) && L.marks.length) L.marks = TT.shiftMarks(L.marks, old, neu); L.text = neu; const s = ime.selectionStart; Ed.a = Ed.b = s; Ed.on = true; redraw(); clearTimeout(typeT); typeT = setTimeout(() => { if (W.changed) W.changed(); P().layersList(); }, 450); });
+    ime.addEventListener('input', () => { const Ed = W.edit, L = Ed && byId(Ed.id); if (!L) return; const old = String(L.text == null ? '' : L.text), neu = ime.value; if (Array.isArray(L.marks) && L.marks.length) L.marks = TT.shiftMarks(L.marks, old, neu); L.text = neu; const s = ime.selectionStart; Ed.a = Ed.b = s; Ed.on = true; redraw();
+      // the Words box in the settings follows what is typed on the picture; a line more or fewer gets its colour box when the typing pauses
+      const box = W.root && W.root.querySelector('.th-insp textarea.th-text'); if (box && box.value !== neu) box.value = neu; const lines = (a) => a.split('\n').length, grew = lines(old) !== lines(neu); if (grew) Ed.lines = true;
+      clearTimeout(typeT); typeT = setTimeout(() => { if (W.changed) W.changed(); P().layersList(); if (Ed.lines && W.edit === Ed) { Ed.lines = false; P().panels(); } }, 450); });
     ime.addEventListener('keydown', e => { const Ed = W.edit, L = Ed && byId(Ed.id); if (!L) return; const k = e.key, ctrl = e.ctrlKey || e.metaKey;
       if (k === 'Escape' || k === 'Tab') { e.preventDefault(); e.stopPropagation(); endEdit(); return; }
       if (k === 'ArrowUp' || k === 'ArrowDown') { e.preventDefault(); const i = TT.vertical(meas(), L, Ed.b, k === 'ArrowUp' ? -1 : 1); setCaret(e.shiftKey ? Ed.a : i, i); return; }
@@ -202,7 +205,11 @@ const Thumb = (() => {
     if (Ed.on || Ed.a !== Ed.b) { const c = TT.caret(meas(), L, Ed.b); if (c) { const a = S([c.x0, c.y0]), b = S([c.x1, c.y1]); g.save(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.shadowColor = 'rgba(0,0,0,0.9)'; g.shadowBlur = 2; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.restore(); } } }
   // a colour for the letters picked while typing, or for the whole of the words
   function textColour(L, c, liveOnly) { const Ed = W.edit && W.edit.id === L.id ? W.edit : null, n = String(L.text || '').length;
-    if (Ed && Ed.a !== Ed.b && Math.abs(Ed.a - Ed.b) < n) L.marks = TT.setMark(L.marks, Ed.a, Ed.b, c); else { L.cols = TT.colsOf(L).map(() => c); if (Array.isArray(L.marks) && L.marks.length) L.marks = []; }
+    if (Ed && Ed.a !== Ed.b && Math.abs(Ed.a - Ed.b) < n) L.marks = TT.setMark(L.marks, Ed.a, Ed.b, c);
+    // typing with nothing picked: the line the caret is on (each line has its own colour)
+    else if (Ed && String(L.text || '').indexOf('\n') >= 0) { const txt = String(L.text || ''), before = txt.slice(0, Math.min(Ed.a, Ed.b)), i = before.split('\n').length - 1, a0 = before.lastIndexOf('\n') + 1, nx = txt.indexOf('\n', a0), a1 = nx < 0 ? txt.length : nx, cols = TT.colsOf(L).slice(), lines = txt.split('\n').length;
+      while (cols.length < lines) cols.push(cols[cols.length - 1]); cols[i] = c; L.cols = cols; if (Array.isArray(L.marks)) L.marks = L.marks.filter(m => !(m[0] >= a0 && m[1] <= a1)); }
+    else { L.cols = TT.colsOf(L).map(() => c); if (Array.isArray(L.marks) && L.marks.length) L.marks = []; }
     if (liveOnly) live(); else changed(true); }
 
   /* ---------- cropping a photograph on the picture ---------- */
@@ -393,7 +400,7 @@ const Thumb = (() => {
   /* ---------- the tab ---------- */
   function form(root0, cfg, changedFn) {
     const H = UI.H; P().install(T); P().linkFonts(); if (typeof Cutout !== 'undefined') Cutout.hooks.status = t => status(t);
-    const fresh = W.cfg !== cfg; W.cfg = cfg; W.changed = changedFn; if (!Array.isArray(cfg.layers)) cfg.layers = []; if (!C.DIMS[cfg.fmt]) cfg.fmt = '16:9';
+    const fresh = W.cfg !== cfg; W.cfg = cfg; W.changed = changedFn; C.mend(cfg);    // only a damaged thumbnail is changed by this: a good one is left exactly as it is
     W.sel = (Array.isArray(W.sel) ? W.sel : []).filter(id => byId(id)); if (W.brush && !byId(W.brush.id)) W.brush = null; if (W.crop && !byId(W.crop.id)) W.crop = null; if (W.edit) { W.edit = null; clearInterval(blink); } W.pen = null; W.drag = null; closeMenu();
     let ws = document.getElementById('thumbWs'); if (!ws) { ws = H('div', { id: 'thumbWs' }); document.querySelector('main').append(ws); } W.root = ws; ws.innerHTML = '';
     W.stage = H('div', { className: 'th-stage' }); W.cv = H('canvas', { className: 'th-cv' }); W.ov = H('canvas', { className: 'th-ov', tabIndex: 0, 'aria-label': 'The thumbnail: click to choose, drag to move, double click words to type' });
@@ -414,5 +421,5 @@ const Thumb = (() => {
   function draw(g, t, cfg, look, Wd, Hd) { g.fillStyle = '#000'; g.fillRect(0, 0, Wd, Hd); try { const [PW, PH] = dims(cfg), s = Math.min(Wd / PW, Hd / PH), c = FX.mk(PW * s, PH * s); C.render(c.getContext('2d'), cfg, c.width, c.height, { clean: true }); g.drawImage(c, (Wd - c.width) / 2, (Hd - c.height) / 2); } catch (e) { } }
   const fontsChanged = () => { W.cache = C.makeCache(); redraw(); };
   const T = { W, C, fontsChanged, Ls, byId, selLs, one, setSel, redraw, live, settle, changed, say, status, addLayer, dup, del, order, align, distribute, group, ungroup, toggleLock, flip, copy, paste, copyStyle, pasteStyle, toBackground, fromBackground, docColours, startEdit, endEdit, textColour, startCrop, endCrop, startPen, endPen, startBrush, endBrush, tidySpecks, removeBg, addPicture, pickPicture, grabVideo, zoomTo, zoomFit, fitK, openMenu, save, blobOf, meas, toScr, groupOf, paintOverlay };
-  return { id: 'thumb', name: 'Thumbnail', noWorkers: true, defaults: C.defaults, duration, draw, form, key, activate, exportDialog: () => P().exportDialog(), hooks, render: C.render, dims, TEMPLATES: C.TEMPLATES, applyTemplate: C.applyTemplate, _W: W, _T: T, _blob: blobOf, _removeBg: removeBg, _addPicture: addPicture, _key: key, _fit: C.fitImage, _toScr: p => { const r = W.stage.getBoundingClientRect(); return [r.left + W.ox + p[0] * W.k, r.top + W.oy + p[1] * W.k]; } };
+  return { id: 'thumb', name: 'Thumbnail', noWorkers: true, defaults: C.defaults, mend: C.mend, duration, draw, form, key, activate, exportDialog: () => P().exportDialog(), hooks, render: C.render, dims, TEMPLATES: C.TEMPLATES, applyTemplate: C.applyTemplate, _W: W, _T: T, _blob: blobOf, _removeBg: removeBg, _addPicture: addPicture, _key: key, _fit: C.fitImage, _toScr: p => { const r = W.stage.getBoundingClientRect(); return [r.left + W.ox + p[0] * W.k, r.top + W.oy + p[1] * W.k]; } };
 })();
