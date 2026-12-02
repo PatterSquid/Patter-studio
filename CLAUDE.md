@@ -520,9 +520,10 @@ part and keep the rest.
   hangs is named); `thumb_mend.js`, `thumb_same.py OUT [old port] [new port]` (`ONLY=` one case), `thumb_perf.py
   OUT.json [port] [scale] [slowdown]` (works on the published build too), `thumb_sheet.py OUT` (contact sheets of every
   look for words, effect, frame, colour look, shape and arc), `thumb_preview.py OUT` (a JPG from every layout),
-  `thumb_demo.py OUT.mp4` (the walk through clip he was sent), `thumb_cut.py` (the real remover end to end: on this
-  sandbox's software graphics it was still starting after ten minutes, so the rebuilt editor's side of removal was
-  tested with the stand in only; the calls to `Cutout` are the ones the published editor made). `panel_tidy.js`,
+  `thumb_demo.py OUT.mp4` (the walk through clip he was sent), `thumb_cut.py` (the real remover end to end in the
+  editor: download, cut out, fix by hand, tidy, save. `dev/tmp_cutout/` is links to every file in `../cutout/` plus a
+  picture. On this sandbox's software graphics card it was still starting after ten minutes; with `NOGPU=1 WAIT=900`
+  it runs on the processor and passed, the cut out taking 49 s). `panel_tidy.js`,
   `shared_defaults.js`, `damaged.js`, `smoke.py`, `launch.py` pass; the editor was also opened from a file as his
   launcher does.
 * **Background servers stop after two hours here**: serve the build inside the command that needs it (a small script

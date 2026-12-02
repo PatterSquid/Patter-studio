@@ -9,7 +9,8 @@ PIC = sys.argv[2] if len(sys.argv) > 2 else 'me.png'
 MODEL = sys.argv[3] if len(sys.argv) > 3 else ''   # e.g. f_astronaut/: a stand-in model that gives the real model's mask, to test the rest quickly
 async def main():
   async with async_playwright() as p:
-    b = await p.chromium.launch(args=['--no-proxy-server', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-webgpu-adapter=swiftshader', '--disable-vulkan-surface'])
+    # NOGPU=1: no graphics card at all, so the remover runs on the processor (slow, but it does finish here; the software graphics card took over ten minutes just to start)
+    b = await p.chromium.launch(args=['--no-proxy-server'] + ([] if os.environ.get('NOGPU') else ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-webgpu-adapter=swiftshader', '--disable-vulkan-surface']))
     pg = await b.new_page(viewport={'width': 1366, 'height': 768}); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     await pg.add_init_script("window.PATTER_CUTOUT='http://127.0.0.1:8765/tmp_cutout/%s'" % MODEL)
@@ -20,7 +21,7 @@ async def main():
     await pg.evaluate("""async (pic) => { const b = await (await fetch('/tmp_cutout/' + pic)).blob(); const W = Thumb._W, L = W.cfg.layers.find(q => q.k === 'image'); window.__L = L;
       await Thumb._addPicture(new File([b], pic, { type: 'image/png' }), L); Thumb._removeBg(L); }""", PIC)
     r = None
-    for i in range(400):
+    for i in range(int(os.environ.get('WAIT', '400'))):
       await pg.wait_for_timeout(1500); st = await pg.evaluate("({ busy: Thumb._W.busy, say: Thumb._W.say, cut: window.__L.cut, how: Cutout.how, asset: window.__L.asset })")
       if i % 10 == 0: print(round(time.time() - t0), st['busy'], '|', st['say'], flush=True)
       if st['cut'] or 'failed' in (st['say'] or ''): r = st; break
@@ -41,7 +42,7 @@ async def main():
     await pg.evaluate("[...document.querySelectorAll('.th-insp button')].find(b=>/Tidy stray/.test(b.textContent)).click()"); await pg.wait_for_timeout(2500); print('tidy', await pg.evaluate("Thumb._W.say"))
     await pg.screenshot(path=OUT + '/fixed.png')
     # sticker edge and a JPG under 2 MB
-    info = await pg.evaluate("""async () => { const L = Thumb._W.cfg.layers.find(q => q.k === 'image'); L.outline = { on: true, c: '#ffffff', w: 12 }; Thumb._W.changed(); const b = await Thumb._blob({ fmt: 'jpg', scale: 1 }); const png = await Thumb._blob({ fmt: 'png', scale: 2 });
+    info = await pg.evaluate("""async () => { const L = Thumb._W.cfg.layers.find(q => q.k === 'image'); L.outline = { on: true, c: '#ffffff', w: 12 }; Thumb._T.changed(true); const b = await Thumb._blob({ fmt: 'jpg', scale: 1 }); const png = await Thumb._blob({ fmt: 'png', scale: 2 });
       const bm = await createImageBitmap(b); return { jpg: b.size, w: bm.width, h: bm.height, png2: png.size }; }""")
     print('save', info); await pg.wait_for_timeout(800); await pg.screenshot(path=OUT + '/outline.png')
     print('errors', errs[:8]); await b.close()
