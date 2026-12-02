@@ -88,6 +88,16 @@ const ThumbShapes = (() => {
         [[0.1, 0.07], [0.16, 0.045], [0.21, 0.028]].forEach(([d, r]) => { const cx = tx + dir * w * d * 0.6, cyy = y + bh + h * d * 1.15 - h * 0.02, rr = m * r; P.moveTo(cx + rr, cyy); P.arc(cx, cyy, rr, 0, TAU); }); break; }
       // a comic boom: an uneven spiky burst
       case 'boom': { const n = 13; for (let i = 0; i < n * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / n + nz(i / n) * 0.12, r = i % 2 ? 0.55 + nz(i / n + 0.3) * 0.08 : 0.92 + nz(i / n + 0.7) * 0.08; const px = Math.cos(a) * w / 2 * r, py = Math.sin(a) * h / 2 * r; i ? P.lineTo(px, py) : P.moveTo(px, py); } P.closePath(); break; }
+      // a slab with a slanted side, for words to sit on beside a picture
+      case 'slab': { const k = Math.min(w * 0.22, h * 0.3) * (L.bend == null ? 1 : cl(+L.bend, -1.5, 1.5)); P.moveTo(x, y); P.lineTo(-x, y); P.lineTo(-x - k, -y); P.lineTo(x, -y); P.closePath(); break; }
+      case 'diamond': P.moveTo(0, y); P.lineTo(-x, 0); P.lineTo(0, -y); P.lineTo(x, 0); P.closePath(); break;
+      case 'hex': { for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, px = Math.cos(a) * w / 2, py = Math.sin(a) * h / 2; i ? P.lineTo(px, py) : P.moveTo(px, py); } P.closePath(); break; }
+      case 'pill': Path2D.prototype.roundRect ? P.roundRect(x, y, w, h, m / 2) : P.rect(x, y, w, h); break;
+      // a soft uneven blob (the same one for the same seed)
+      case 'blob': { const n = 90; for (let i = 0; i <= n; i++) { const t = i / n, a = t * TAU, r = 0.86 + nz(t) * 0.1 + nz(t * 3 + 0.37) * 0.05, px = Math.cos(a) * w / 2 * r, py = Math.sin(a) * h / 2 * r; i ? P.lineTo(px, py) : P.moveTo(px, py); } P.closePath(); break; }
+      // a line drawn by hand on the thumbnail: its points are kept as fractions of its box
+      case 'pen': { const src = Array.isArray(L.pts) && L.pts.length > 1 ? L.pts : [[-0.5, 0], [0.5, 0]], s = Math.max(1.5, +L.pw || cl(+L.thick || 0.05, 0.004, 0.5) * m), pts = src.map(q => [(+q[0] || 0) * w, (+q[1] || 0) * h]), n = pts.length, hw = pts.map((_, i) => s / 2 * (L.taper ? Math.min(1, i / 4 + 0.35, (n - 1 - i) / 4 + 0.35) : 1));
+        if (L.head) { const tip = pts[n - 1]; let j = n - 2; while (j > 0 && Math.hypot(tip[0] - pts[j][0], tip[1] - pts[j][1]) < s * 2.6) j--; arrowAlong(P, pts, s, Math.min(s * 3, Math.hypot(tip[0] - pts[0][0], tip[1] - pts[0][1]) * 0.6), s * 1.5, 0, 'solid'); } else ribbon(P, pts, hw, true); break; }
       case 'heart': { P.moveTo(0, h * 0.35); P.bezierCurveTo(-w * 0.62, -h * 0.05, -w * 0.38, -h * 0.62, 0, -h * 0.22); P.bezierCurveTo(w * 0.38, -h * 0.62, w * 0.62, -h * 0.05, 0, h * 0.35); P.closePath(); break; }
       default: if (+L.r > 0 && Path2D.prototype.roundRect) P.roundRect(x, y, w, h, Math.min(+L.r, w / 2, h / 2)); else P.rect(x, y, w, h);
     }
@@ -136,9 +146,13 @@ const ThumbShapes = (() => {
       ['Heart', { shape: 'heart', w: 240, h: 220, fill: '#ff2d55', sw: 6, stroke: '#ffffff', shine: true }]]],
     ['Basics', [
       ['Box', { shape: 'rect', w: 300, h: 180, fill: RED }], ['Rounded', { shape: 'round', w: 300, h: 180, fill: RED }], ['3D box', { shape: 'round', w: 300, h: 160, fill: YEL, sw: 6, stroke: '#000000', depth: 12 }],
-      ['Circle', { shape: 'circle', w: 220, h: 220, fill: RED }], ['Triangle', { shape: 'tri', w: 240, h: 210, fill: YEL, sw: 6, stroke: '#000000' }], ['Banner', { shape: 'banner', w: 460, h: 110, fill: RED, sw: 0 }], ['Line', { shape: 'line', w: 400, h: 60, fill: '#ffffff' }]]]];
+      ['Circle', { shape: 'circle', w: 220, h: 220, fill: RED }], ['Triangle', { shape: 'tri', w: 240, h: 210, fill: YEL, sw: 6, stroke: '#000000' }], ['Banner', { shape: 'banner', w: 460, h: 110, fill: RED, sw: 0 }], ['Line', { shape: 'line', w: 400, h: 60, fill: '#ffffff' }],
+      ['Slanted slab', { shape: 'slab', w: 520, h: 300, fill: RED, fill2: '#8f0f0b' }], ['Pill', { shape: 'pill', w: 360, h: 110, fill: YEL, sw: 5, stroke: '#000000' }], ['Diamond', { shape: 'diamond', w: 240, h: 240, fill: RED, sw: 6, stroke: '#ffffff' }], ['Hexagon', { shape: 'hex', w: 260, h: 230, fill: '#1d5bbd', sw: 6, stroke: '#ffffff' }], ['Blob', { shape: 'blob', w: 300, h: 260, fill: YEL }]]]];
+  // the shapes a picture can be framed in
+  const FRAMES = [['none', 'None'], ['rect', 'Round corners'], ['circle', 'Circle'], ['pill', 'Pill'], ['hex', 'Hexagon'], ['diamond', 'Diamond'], ['star', 'Star'], ['heart', 'Heart'], ['burst', 'Burst'], ['blob', 'Blob'], ['slab', 'Slanted'], ['bubble', 'Bubble']];
   const NAMES = Object.fromEntries(PRESETS.flatMap(([, list]) => list.map(([n, o]) => [o.shape, n])));
-  NAMES.carrow = 'Curved arrow'; NAMES.arrow = 'Straight arrow'; NAMES.round = 'Rounded box';
+  NAMES.carrow = 'Curved arrow'; NAMES.arrow = 'Straight arrow'; NAMES.round = 'Rounded box'; NAMES.pen = 'Drawn by hand'; NAMES.rect = 'Box';
   const BENDY = ['carrow', 'swoosh', 'harrow', 'underline', 'swipe'], TAILED = ['bubble', 'shout', 'thought'], THICK = ['carrow', 'swoosh', 'loop', 'harrow', 'darrow', 'scribble', 'ring', 'underline', 'swipe', 'xmark', 'tick'], ROUGH = ['carrow', 'swoosh', 'loop', 'harrow', 'scribble', 'underline', 'swipe'];
-  return { geo, draw, PRESETS, NAMES, BENDY, TAILED, THICK, ROUGH, shade };
+  BENDY.push('slab');
+  return { geo, draw, PRESETS, NAMES, BENDY, TAILED, THICK, ROUGH, FRAMES, shade };
 })();
