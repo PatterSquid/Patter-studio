@@ -82,6 +82,6 @@ async def main():
         await pg.wait_for_timeout(900); bad = await pg.evaluate(SANE)
         st = await pg.evaluate("""(async()=>{ const W=Thumb._W, c=W.cv; const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0; for(let i=0;i<d.length;i+=400) if(d[i+3]) n++; const cfg=W.cfg, [PW,PH]=Thumb.dims(cfg), x=document.createElement('canvas'); x.width=PW; x.height=PH; let ok=true, why='';
           try { Thumb.render(x.getContext('2d'), JSON.parse(JSON.stringify(cfg)), PW, PH, { clean: true }); x.getContext('2d').getImageData(0,0,1,1); } catch(e){ ok=false; why=String(e); }
-          return { drawn:n, layers:(cfg.layers||[]).length, fmt:cfg.fmt, size: JSON.stringify(cfg).length, exports: ok, why, sprites: W.cache && W.cache.m ? W.cache.m.size : -1 }; })()""")
-        print('state', st); print('not sane', nbad, bad[:4]); print('errors', len(errs), errs[:5]); print('ALL OK' if not errs and not nbad and not bad and st['exports'] and st['drawn'] else 'PROBLEMS'); await b.close()
+          return { drawn:n, layers:(cfg.layers||[]).length, fmt:cfg.fmt, size: JSON.stringify(cfg).length, exports: ok, why, held: Thumb._held ? Thumb._held() : null }; })()""")
+        print('state', st); print('not sane', nbad, bad[:4]); print('errors', len(errs), errs[:5]); big = (st.get('held') or {}).get('megabytes', 0) > 700; print('ALL OK' if not errs and not nbad and not bad and st['exports'] and st['drawn'] and not big else 'PROBLEMS' + (' (holding too much)' if big else '')); await b.close()
 asyncio.run(main())

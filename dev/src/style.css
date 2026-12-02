@@ -652,6 +652,7 @@ body:not(.thb) #thumbWs{display:none!important}
 .th-status{color:var(--bru);font-size:12.5px;white-space:nowrap;flex:none;max-width:38%;overflow:hidden;text-overflow:ellipsis}
 .th-top .primary{font-family:var(--ui);font-size:13px;letter-spacing:0;padding:6px 14px;box-shadow:none;border-width:1px;flex:none}
 .th-body{grid-template-columns:68px 252px minmax(0,1fr) 304px}
+.th-body.nod{grid-template-columns:68px minmax(0,1fr) 304px}.th-body.nod .th-drawer{display:none}
 .th-rail{padding:8px 0;gap:3px}.th-rail button{width:60px;padding:8px 0 6px;gap:3px}.th-rail button .th-ic{height:22px}
 .th-drawer{padding:12px 12px 20px;scrollbar-width:thin}
 .th-tgrid{grid-template-columns:1fr 1fr;gap:8px}.th-tile{padding:5px;font-size:11.5px;gap:4px;text-align:center}.th-tile span{line-height:1.2}

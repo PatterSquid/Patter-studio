@@ -133,6 +133,11 @@ async def main():
     await K.js("document.getElementById('hdrUndo').click()"); await K.wait(400); back = await K.layer("l.k==='text'"); await K.js("document.getElementById('hdrRedo').click()"); await K.wait(400); again = await K.layer("l.k==='text'")
     check(near(back['y'], t['y'], 0.2) and near(again['y'], moved['y'], 0.2) and near(moved['y'], t['y'] + 120, 1.5), 'undo and redo take the move back and put it again')
     check(await K.js("!!document.querySelector('.th-cv') && Thumb._W.cv.width > 300"), 'the stage is still there after undo')
+    # the open drawer tucks away when its button is pressed again, and comes back
+    w0 = await K.js("document.querySelector('.th-stage').getBoundingClientRect().width"); cur = await K.js("Thumb._W.drawer"); await K.js("(d)=>document.querySelector('.th-rail button[data-dr=' + d + ']').click()", cur); await K.wait(300)
+    w1 = await K.js("document.querySelector('.th-stage').getBoundingClientRect().width"); shut = await K.js("document.querySelector('.th-body').classList.contains('nod') && !document.querySelector('.th-drawer').offsetParent")
+    await K.js("(d)=>document.querySelector('.th-rail button[data-dr=' + d + ']').click()", cur); await K.wait(300); w2 = await K.js("document.querySelector('.th-stage').getBoundingClientRect().width")
+    check(shut and w1 > w0 + 200 and abs(w2 - w0) < 2 and await K.js("!!document.querySelector('.th-drawer').offsetParent"), 'pressing the open drawer\'s button tucks it away (the stage grows %d to %d) and again brings it back' % (w0, w1))
     await pg.screenshot(path=OUT + '/end.png')
     print('page errors', errs[:6]); print('FAILED: ' + '; '.join(K.bad) if K.bad else ('all ok' if not errs else 'ERRORS on the page')); await b.close()
 asyncio.run(main())
