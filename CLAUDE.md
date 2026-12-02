@@ -424,7 +424,7 @@ window (JPG kept under YouTube's 2 MB, or PNG, at 1x to 2x, with or without the 
 * He asked for the Basic Logic channel's thumbnail style. Do not make layouts or test pictures that mock people for race
   or religion.
 
-### The thumbnail uplift (2 December 2026, branch `thumb-uplift`; NOT yet published when this was written)
+### The thumbnail uplift (2 December 2026, published as 2026.12.02.1; branch `thumb-uplift`)
 
 He asked (2 December): "I need a comprehensive uplift of the thumbnail maker. I want this to have the majority of editing
 functionality and quality of Canva. I need this to be flawless and not laggy whatsoever. You have full creative permission,
@@ -432,9 +432,9 @@ but make sure you fully and comprehensively test anything. Make it top quality. 
 finished". Read as: the editing Canva has (several things chosen at once, groups, guides, typing on the picture, cropping
 on the picture, a proper colour picker, looks, frames, effects, zoom, a layers list, a right click menu, the usual keys),
 every gesture quick, his thumbnails and saved layouts still opening as they were, and everything tested. He was sent a
-walk through clip, sample sheets and the speed figures. **Check `dev/VERSION` and `git log main`: if main does not have
-this work, he has not said publish yet; do not publish without his word.** If he comes back on one thing, change that
-part and keep the rest.
+walk through clip, sample sheets and the speed figures and said "Publish" the same afternoon. He has not yet said what he
+thinks of it in use, and it was timed only here, not on his laptop: if he comes back on one thing, change that part and
+keep the rest.
 
 * **What was wrong** (`tests/thumb_perf.py`, a busy thumbnail on a screen at scale 2, here): the editor drew every layer
   from nothing every frame (a new canvas a layer, the browser's blur for every shadow and glow, brush edges a pixel at a

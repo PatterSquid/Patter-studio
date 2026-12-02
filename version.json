@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.1",
+  "version": "2026.12.02.1",
   "file": "app/patter-studio.html",
-  "notes": "The Studio preview plays smoothly: your character is lit in one pass, the still parts of the room are kept between frames, outside events are made ready before you press Play, and when the computer cannot keep up the playing preview goes a little softer before it goes choppy. Exports are the same picture and a little quicker."
+  "notes": "The Thumbnail tab rebuilt as a full editor: choose several things, group and line up, type on the thumbnail, colour single letters, crop on the picture, looks, frames, effects, zoom, layers, right click menu, five new layouts, and every drag, slider and keystroke quick"
 }
