@@ -55,9 +55,9 @@ async def main():
         # a shape from the drawer, turned
         await cap('Arrows, circles, bubbles, stickers and freehand drawing, on the left.', 3); await click("[...document.querySelectorAll('.th-rail button')].find(b => /Shapes/.test(b.textContent))", 4); await click("[...document.querySelectorAll('.th-drawer .th-tile')].find(b => /Curved arrow/.test(b.textContent))", 6)
         S = await L("l.k === 'shape'"); x, y = await at(S['x'], S['y']); await move(x, y); await pg.mouse.down(); await move(x + 150, y + 150, 10); await pg.mouse.up(); await shot(3)
-        S = await L("l.k === 'shape'"); h = await at(S['x'], S['y'] - S['h'] / 2); await move(h[0], h[1] - 30); await pg.mouse.down(); await move(h[0] + 70, h[1] - 5, 9); await pg.mouse.up(); await pg.wait_for_timeout(200); await shot(5)
+        S = await L("l.k === 'shape'"); h = await at(S['x'], S['y'] - S['h'] / 2); await move(h[0], h[1] - 30); await pg.mouse.down(); await move(h[0] + 34, h[1] - 22, 9); await pg.mouse.up(); await pg.wait_for_timeout(200); await shot(5)
         # several at once
-        await cap('Shift and click to choose several: line them up, space them out, group them.', 3); T = await L("l.k === 'text'"); x, y = await at(T['x'], T['y']); await pg.keyboard.down('Shift'); await move(x, y); await pg.mouse.click(x, y); await pg.keyboard.up('Shift'); await pg.wait_for_timeout(250); await shot(6)
+        await cap('Shift and click to choose several: line them up, space them out, group them.', 3); T = await L("l.k === 'text'"); x, y = await at(T['x'] - T['w'] * 0.25, T['y'] - T['h'] * 0.2); await pg.keyboard.down('Shift'); await move(x, y); await pg.mouse.click(x, y); await pg.keyboard.up('Shift'); await pg.wait_for_timeout(250); await shot(6)
         await click("[...document.querySelectorAll('.th-bar button')].find(b => /Line up their left edges/.test(b.title + b.getAttribute('aria-label')))", 6); await pg.keyboard.press('Control+z'); await pg.wait_for_timeout(500); await shot(4); await pg.keyboard.press('Escape'); await shot(2)
         # zoom and pan
         await cap('Ctrl and scroll zooms in on where the pointer is. Space and drag, or scroll, moves about.', 3); I = await L("l.k === 'image'"); x, y = await at(I['x'], I['y'] - I['h'] * 0.2); await move(x, y); await pg.keyboard.down('Control')

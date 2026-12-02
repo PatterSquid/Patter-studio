@@ -133,6 +133,9 @@ async def main():
     await K.js("document.getElementById('hdrUndo').click()"); await K.wait(400); back = await K.layer("l.k==='text'"); await K.js("document.getElementById('hdrRedo').click()"); await K.wait(400); again = await K.layer("l.k==='text'")
     check(near(back['y'], t['y'], 0.2) and near(again['y'], moved['y'], 0.2) and near(moved['y'], t['y'] + 120, 1.5), 'undo and redo take the move back and put it again')
     check(await K.js("!!document.querySelector('.th-cv') && Thumb._W.cv.width > 300"), 'the stage is still there after undo')
+    # Shift held: the little bar by what is chosen steps aside so what is under it can be clicked, and comes back
+    t = await K.layer("l.k==='text'"); await K.click_at(t['x'], t['y']); await K.wait(250); shown = await K.js("!document.querySelector('.th-float').hidden"); await pg.keyboard.down('Shift'); await K.wait(150); away = await K.js("document.querySelector('.th-float').hidden"); await pg.keyboard.up('Shift'); await K.wait(150)
+    check(shown and away and await K.js("!document.querySelector('.th-float').hidden"), 'the floating bar steps aside while Shift is held')
     # the open drawer tucks away when its button is pressed again, and comes back
     w0 = await K.js("document.querySelector('.th-stage').getBoundingClientRect().width"); cur = await K.js("Thumb._W.drawer"); await K.js("(d)=>document.querySelector('.th-rail button[data-dr=' + d + ']').click()", cur); await K.wait(300)
     w1 = await K.js("document.querySelector('.th-stage').getBoundingClientRect().width"); shut = await K.js("document.querySelector('.th-body').classList.contains('nod') && !document.querySelector('.th-drawer').offsetParent")

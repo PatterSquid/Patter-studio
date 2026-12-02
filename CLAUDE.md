@@ -378,11 +378,10 @@ the stage he names and keep the rest.
 ## The Thumbnail tab (dev/src/thumb.js `Thumb`, dev/src/cutout.js `Cutout`, module `thumb`)
 
 His YouTube thumbnails, in place of Canva and remove.bg (November 2026). Its own top tab like Audio: `body.thb` gives
-`#thumbWs` the whole of main and the module's `form()` draws it (so undo redraws it). Layout: rail of drawers on the left
-(Layouts, Pictures, Text, Shapes, Stickers, Fonts), the picture in the middle (`.th-cv` drawn at the size shown, `.th-ov`
-on top for the selection, handles, snapping guides and the hand fixing brush), settings on the right (`.th-insp`), the
-layers along the bottom (`.th-layers`, drag to reorder). The header Export opens its save window (JPG kept under YouTube's
-2 MB, or PNG, at 1x to 2x; copy to the clipboard).
+`#thumbWs` the whole of main and the module's `form()` draws it (so undo redraws it). **The editor was rebuilt in December
+2026 (the thumbnail uplift, below): read that section for how it is laid out, drawn and tested.** What follows here is
+what a thumbnail is and the parts the rebuild kept (fonts, background removal, shapes). The header Export opens its save
+window (JPG kept under YouTube's 2 MB, or PNG, at 1x to 2x, with or without the background; copy to the clipboard).
 * cfg: `fmt` ('16:9' 1280x720, '9:16' 1080x1920, '1:1'), `bg` (colour, grad, radial, image), `layers` drawn in order, each
   `{ id, k: image|text|shape, x, y (middle), w, h, rot, op, flipH, flipV, hide, lock, shadow, glow }`. Pictures are CutMedia
   files (imported with `builtin`, so they stay out of the Video library); `slot: true` is an empty picture place in a
@@ -424,6 +423,111 @@ layers along the bottom (`.th-layers`, drag to reorder). The header Export opens
   (`Cutout.warm`) 1.5 s after the tab opens, so the first cut out is quick.
 * He asked for the Basic Logic channel's thumbnail style. Do not make layouts or test pictures that mock people for race
   or religion.
+
+### The thumbnail uplift (2 December 2026, branch `thumb-uplift`; NOT yet published when this was written)
+
+He asked (2 December): "I need a comprehensive uplift of the thumbnail maker. I want this to have the majority of editing
+functionality and quality of Canva. I need this to be flawless and not laggy whatsoever. You have full creative permission,
+but make sure you fully and comprehensively test anything. Make it top quality. Start now. Run for 5hrs or until you are
+finished". Read as: the editing Canva has (several things chosen at once, groups, guides, typing on the picture, cropping
+on the picture, a proper colour picker, looks, frames, effects, zoom, a layers list, a right click menu, the usual keys),
+every gesture quick, his thumbnails and saved layouts still opening as they were, and everything tested. He was sent a
+walk through clip, sample sheets and the speed figures. **Check `dev/VERSION` and `git log main`: if main does not have
+this work, he has not said publish yet; do not publish without his word.** If he comes back on one thing, change that
+part and keep the rest.
+
+* **What was wrong** (`tests/thumb_perf.py`, a busy thumbnail on a screen at scale 2, here): the editor drew every layer
+  from nothing every frame (a new canvas a layer, the browser's blur for every shadow and glow, brush edges a pixel at a
+  time, an exact distance transform for every sticker edge): 200 to 330 ms a frame for any drag, slider or keystroke.
+  One thing chosen at a time, words typed only in a box at the side, cropping by four sliders, the browser's colour box,
+  no zoom, the layers as a strip of chips.
+* **Files** (in build order after `cutout.js`): `thumb_shapes.js` (`ThumbShapes`, as before plus slab, diamond, hex, pill,
+  blob, `pen` for freehand, `FRAMES`), `thumb_fx.js` (`ThumbFX`: blurs, halos, looks and colour, brush edges),
+  `thumb_text.js` (`ThumbText`: layout, drawing, the caret and selection sums), `thumb_core.js` (`ThumbCore`: the model,
+  layouts, a photograph's picture in stages, kept layer pictures, rendering, hit tests, `mend`), `thumb_color.js`
+  (`ThumbColor`: the colour picker), `thumb_panels.js` (`ThumbPanels`: top bar, rail, drawers, settings, layers, save
+  window), `thumb.js` (`Thumb`: the stage, every gesture, keys, the module the app sees). The CSS is the block headed
+  "the Thumbnail tab's workspace (December 2026)" in style.css (the older `.th-` rules above it are overridden).
+* **The frame**: a bar that changes with what is chosen (`.th-bar`: font, size, colour, bold, italic, capitals, line up,
+  Edit words; or Remove background, Crop, flips; or line up, space out, group; always centre, front, back, duplicate,
+  lock, delete, How it looks on YouTube), the rail and its drawer on the left (Layouts, Pictures, Text, Shapes, Stickers,
+  Draw, Fonts; pressing the open one tucks the drawer away, `W.shut`), the stage, and on the right Edit and Layers tabs
+  (`.th-insp`, `.th-layers`). A small bar floats by what is chosen (`.th-float`), the zoom box sits bottom right.
+* **State** (`Thumb._W`): `sel` is a LIST of ids now; `view { z, cx, cy }`, `k` (CSS pixels a picture pixel), `ox`, `oy`;
+  `edit` (typing), `crop`, `brush`, `pen`; `cache` (kept pictures); `flat`, `pf`, `pz` (flats, below). `tidyModes()` lets
+  go of a mode whose layer has gone. Tests use `Thumb._T` (the actions), `_toScr([x, y])`, `_held()`, `_blob`,
+  `_addPicture`, `_removeBg`.
+* **New optional settings** (old thumbnails have none of them and draw as they did): any layer `group`; words `marks`
+  (`[[from, to, '#hex']]`: colours on runs of letters, moved along by `shiftMarks` as he types), `wrap`, `fill2` and
+  `gang` (a fade), `hollow`, `echo { on, n, x, y, o, c }`, `split { on, d, c1, c2 }`, `curve` (-100 to 100, round an
+  arc); photographs `look`, `lookAmt`, `adj.ti/fa/vi/sh/bl`, `frame { k, r }`; shapes `pen` with `pts` (fractions of
+  the box from its middle), `pw`, `head`, `taper`.
+* **How it is drawn, and the rules to keep.**
+  * Every layer is a kept picture (`artOf`, an entry a layer in `cache.m`), made again only when what it looks like
+    changes (`sigOf` leaves out place, turn, see through, hide, lock, group, flips, shadow and glow). It is made at
+    **the very size it shows** and laid on with a plain copy at a whole pixel when not turned or flipped (a resampled
+    draw was most of a frame). A photograph is made in kept stages (`imageArt`: cut out and edge, colour, frame, sticker
+    edge; the distance field for the sticker edge is kept, so a new width is one pass).
+  * Shadows and glows are our own box blur at a small size (`ThumbFX.halo`), enlarged once. **`blur1` copies the
+    browser's own scheme** (a box of 1.88 sigma three times, the even ones leaning opposite ways): the published editor
+    used the browser's blur, and this is what makes a thumbnail made before keep its shadows where they were. Do not
+    "improve" it to a truer Gaussian. Brush edge noise is counted from where the published editor counted it
+    (`makeArt`, `gritty` `ox`, `oy`) for the same reason.
+  * While the hand is on something (`live()`, `W.fast`): everything under and over the chosen layers is two flat
+    pictures (`W.flat`), heavy pictures lag at half size or stretched, words and shapes are made at one pixel a point
+    on a dense screen; 400 ms after, or on release, they are made properly (`settle`).
+  * **Zooming and panning** (`viewFor`, `W.viewFast`): the whole thumbnail is one flat picture drawn bigger, smaller
+    or shifted. `W.pf` is the size of the fitted view, made as a move starts; `W.pz` (up to 8 million pixels) is made a
+    layer at a time while the hand rests zoomed in (`zoomFlatStep`); both are kept while `viewSig` (the settings
+    written out) is unchanged. A layer has a second kept picture for zoomed views (`ZKEY`): photographs and brush edged
+    layers at a fixed size (`ZOOM_PIC`, `ZOOM_GRIT` pixels, made once the hand has rested a third of a second,
+    `opts.idle`), words and shapes at one pixel a point up to `ZOOM_VEC`. Coming to rest makes one a frame
+    (`opts.budget`, `cache.made`), the rest drawn stretched meanwhile. Zoom stops at five times (`ZMAX`). Before this a
+    zoom step was 340 ms and up to a second.
+  * **A canvas only paints when it is read**: time frames with the one pixel read (`W.rec`, the probe in
+    `thumb_perf.py`), or the cost lands unseen on a later frame.
+* **Old thumbnails**: `tests/thumb_same.py` draws 22 cases in the published build and this one (every old layout, words,
+  outlines, shadows, brush edges, shapes, photographs, picture backgrounds, and three thumbnails made by random clicking
+  in the published editor, kept in `tests/fixtures/thumb_old_*.json`). Mean difference 0 to 2.3 levels in 255: edges
+  a fraction of a pixel different (a layer sits on a whole pixel now; a photograph is made at its size, not half as
+  big again and shrunk). Two traps found on the way: wait for every font on both pages, and give layers the same ids
+  (a shape with no `seed` takes its wobble from its id).
+* **Mending** (`ThumbCore.mend`, called by `Repair.clip` through the module's `mend` and when the editor opens a
+  thumbnail): only plainly wrong values (a layer that is not one, numbers that are not numbers or are absurd, lists
+  where values belong). `tests/thumb_mend.js` proves it changes nothing in good thumbnails, the three old ones too.
+  Every loop and canvas a setting can drive is bounded (depth, blurs, sticker edge, sizes), so nothing hangs.
+* **Two faults that were in the published build**: with a button in focus, the timeline's keys reached the Thumbnail tab
+  (T put a timeline text layer among the thumbnail's own layers; app.js now lets only undo, redo and ? through), and
+  picking a layout while cropping left the crop on a layer that was gone.
+* **Numbers** (ms a frame, median, published to now; here, screen at scale 2): drag the photograph 209 to 6, drag
+  words 208 to 6, resize the photograph 256 to 8, sticker edge slider 239 to 11, brightness 327 to 13, shadow softness
+  230 to 9, see through 219 to 8, words outline 204 to 17, words size 238 to 11, typing 228 to 15; new: zoom 10, pan
+  close up 9, typing on the picture 13, turning 8. The first frame of a gesture is 20 to 45 (the flats being made);
+  after a first zoom in, a photograph's close up picture is one frame of about 200 once the hand has rested. Nothing is
+  drawn while nothing is touched. Showing a photograph's settings 16 to 9 (the look tiles are kept). It holds 10 to 40
+  MB of pictures after 900 random actions (`Thumb._held()`). All of it measured here, not on his laptop: if he says
+  something lags, ask what he was doing and time it with `thumb_perf.py`.
+* **Tests** (`dev/tests/`; each needs the build served, and the browser run one or two at a time):
+  `thumb_fixtures.py` makes `dev/tmp_thumb/` (his character as a photograph with a cut out, from `tmp_puppet.puppet`:
+  private, gitignored); `thumb_kit.py` (shared: opens the tab, a stand in for the background remover that gives that
+  cut out); `thumb_ui.py OUT` (about 80 real mouse and keyboard steps through everything); `thumb_monkey.py [n] [seed]
+  [port] [scale]` (seeded random clicking, typing, dragging, zooming, right clicking; checks the settings stay sane and
+  that nothing the editor made would need mending; `EACH=1` checks after every action to find the one that did it);
+  `thumb_damaged.py [n] [repair] [seed]` (junk in a thumbnail that has every setting; each case on its own so one that
+  hangs is named); `thumb_mend.js`, `thumb_same.py OUT [old port] [new port]` (`ONLY=` one case), `thumb_perf.py
+  OUT.json [port] [scale] [slowdown]` (works on the published build too), `thumb_sheet.py OUT` (contact sheets of every
+  look for words, effect, frame, colour look, shape and arc), `thumb_preview.py OUT` (a JPG from every layout),
+  `thumb_demo.py OUT.mp4` (the walk through clip he was sent), `thumb_cut.py` (the real remover end to end: on this
+  sandbox's software graphics it was still starting after ten minutes, so the rebuilt editor's side of removal was
+  tested with the stand in only; the calls to `Cutout` are the ones the published editor made). `panel_tidy.js`,
+  `shared_defaults.js`, `damaged.js`, `smoke.py`, `launch.py` pass; the editor was also opened from a file as his
+  launcher does.
+* **Background servers stop after two hours here**: serve the build inside the command that needs it (a small script
+  that starts `python3 -m http.server 8765` in `dev/`, runs the test, and stops it by its process id). The published
+  build for comparisons is a worktree of `main`, built, with `dev/tmp_thumb` linked in, served on 8766 the same way.
+* **Not done** (say so if he asks; none of it without his go ahead): blend modes, rulers and guides he places himself,
+  text on a path other than an arc, a second page, a library of stock pictures, the remover in a faster form for close
+  ups (a photograph's close up picture is the one slow frame left).
 
 ## The Video tab: the editor (dev/src/video.js and dev/src/cut_*.js)
 

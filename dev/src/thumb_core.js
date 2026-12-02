@@ -66,7 +66,7 @@ const ThumbCore = (() => {
     slash: T0('Colour slash', 'Your picture on one side, a slab of red on the other with three lines of words.', { k: 'colour', c1: '#101010' }, (W, H, v) =>
       [newImage({ name: 'Picture', x: v ? W / 2 : W * 0.66, y: v ? H * 0.68 : H / 2, w: v ? W : W * 0.7, h: v ? H * 0.66 : H, slot: true, cover: true }),
         newShape({ name: 'Slab', shape: 'slab', x: v ? W / 2 : W * 0.26, y: v ? H * 0.2 : H / 2, w: v ? W * 1.1 : W * 0.6, h: v ? H * 0.44 : H * 1.05, fill: '#e8322c', fill2: '#8f0f0b', sw: 0, shadow: { on: true, c: '#000000', b: 40, x: 12, y: 0, o: 0.6 } }),
-        newText({ name: 'Words', text: 'THEY\nLIED\nTO YOU', x: v ? W / 2 : W * 0.24, y: v ? H * 0.2 : H / 2, w: v ? W * 0.8 : W * 0.38, size: v ? 190 : 150, font: 'Anton', cols: ['#ffffff', '#ffe14d', '#ffffff'], fit: true, shadow: { on: true, c: '#000000', b: 12, x: 0, y: 6, o: 0.5 } })]),
+        newText({ name: 'Words', text: 'THEY\nLIED\nTO YOU', x: v ? W / 2 : W * 0.24, y: v ? H * 0.21 : H / 2, w: v ? W * 0.44 : W * 0.3, size: v ? 190 : 150, font: 'Anton', cols: ['#ffffff', '#ffe14d', '#ffffff'], fit: true, shadow: { on: true, c: '#000000', b: 12, x: 0, y: 6, o: 0.5 } })]),
     before: T0('Before and after', 'Two pictures side by side with a label on each and a white line between.', { k: 'colour', c1: '#000000' }, (W, H, v) =>
       [newImage({ name: 'Before', x: v ? W / 2 : W * 0.25, y: v ? H * 0.25 : H / 2, w: v ? W : W * 0.5, h: v ? H * 0.5 : H, slot: true, cover: true, adj: { br: -0.05, co: 0, sa: -0.6, wa: 0 } }),
         newImage({ name: 'After', x: v ? W / 2 : W * 0.75, y: v ? H * 0.75 : H / 2, w: v ? W : W * 0.5, h: v ? H * 0.5 : H, slot: true, cover: true, adj: { br: 0.04, co: 0.16, sa: 0.3, wa: 0 } }),
