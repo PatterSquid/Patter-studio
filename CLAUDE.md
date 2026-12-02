@@ -510,7 +510,9 @@ part and keep the rest.
 * **Tests** (`dev/tests/`; each needs the build served, and the browser run one or two at a time):
   `thumb_fixtures.py` makes `dev/tmp_thumb/` (his character as a photograph with a cut out, from `tmp_puppet.puppet`:
   private, gitignored); `thumb_kit.py` (shared: opens the tab, a stand in for the background remover that gives that
-  cut out); `thumb_ui.py OUT` (about 80 real mouse and keyboard steps through everything); `thumb_monkey.py [n] [seed]
+  cut out); `thumb_ui.py OUT` (81 real mouse and keyboard steps through the editor) and `thumb_ui2.py OUT` (20 more: effects, arc, wrap,
+  a picture pasted and dropped, background and back, the layers list, his own layout saved and used, a see through PNG,
+  a damaged thumbnail opened); `thumb_monkey.py [n] [seed]
   [port] [scale]` (seeded random clicking, typing, dragging, zooming, right clicking; checks the settings stay sane and
   that nothing the editor made would need mending; `EACH=1` checks after every action to find the one that did it);
   `thumb_damaged.py [n] [repair] [seed]` (junk in a thumbnail that has every setting; each case on its own so one that
