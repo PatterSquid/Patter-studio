@@ -437,6 +437,7 @@ const Thumb = (() => {
     W.ime = H('textarea', { className: 'th-ime', wrap: 'off', spellcheck: false, autocapitalize: 'off', 'aria-label': 'Typing on the thumbnail', tabIndex: -1 }); W.float = H('div', { className: 'th-float', hidden: true });
     W.page = H('div', { className: 'th-page' }); W.flat = null; W.stage.append(W.page, W.cv, W.ov, W.ime, W.float, H('div', { className: 'th-say', 'aria-live': 'polite' }), H('div', { className: 'th-feed', hidden: true }), P().zoomBox());
     ws.append(P().top(), H('div', { className: 'th-body' + (W.shut ? ' nod' : '') }, P().rail(), H('div', { className: 'th-drawer' }), W.stage, P().side()));
+    W.zl = null;      // the zoom box is new: its figure is written again by the next paint
     wireStage(); wireIme(); P().drawer(); P().panels(); P().layersList(); P().bar();
     if (!W._ro) W._ro = new ResizeObserver(() => redraw()); W._ro.disconnect(); W._ro.observe(W.stage);
     // pictures that are still loading draw when they arrive
