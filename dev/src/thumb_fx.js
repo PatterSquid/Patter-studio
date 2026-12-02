@@ -20,27 +20,32 @@ const ThumbFX = (() => {
     return f;
   }
 
-  // three box blurs of one channel (close to a Gaussian of the given sigma), in place
+  /* Three box blurs of one channel, in place: the browser's own way of blurring (Skia: a box of d = sigma * 1.88 pixels
+     three times; an even box sits half a pixel to one side, so the first two lean opposite ways and the third is one
+     wider), copied so that shadows, glows and soft edges made here land where the published editor's did when it used
+     the browser's blur. sigmaOf says how soft the result really is (the boxes are whole pixels). */
+  const boxOf = sigma => Math.floor(sigma * 1.8799712059732503 + 0.5);
+  const sigmaOf = sigma => { const d = boxOf(sigma); return d < 2 ? 0 : d % 2 ? Math.sqrt((d * d - 1) / 4) : Math.sqrt((2 * (d * d - 1) + (d + 1) * (d + 1) - 1) / 12); };
   function blur1(a, w, h, sigma) {
-    if (!(sigma > 0.05)) return a; const bw = Math.max(1, Math.round(Math.sqrt(4 * sigma * sigma + 1))), r0 = (bw - 1) >> 1, r1 = bw - 1 - r0, t = new Float32Array(Math.max(w, h));
+    const d = boxOf(+sigma || 0); if (d < 2) return a; const t = new Float32Array(Math.max(w, h)), m = d >> 1, P = d % 2 ? [[m, m], [m, m], [m, m]] : [[m, m - 1], [m - 1, m], [m, m]];
     const line = (off, step, len, rl, rr) => { const inv = 1 / (rl + rr + 1); let s = 0; for (let i = -rl; i <= rr; i++) s += i >= 0 && i < len ? a[off + i * step] : 0;
       for (let i = 0; i < len; i++) { t[i] = s * inv; const o = i - rl, n = i + rr + 1; if (o >= 0 && o < len) s -= a[off + o * step]; if (n >= 0 && n < len) s += a[off + n * step]; }
       for (let i = 0; i < len; i++) a[off + i * step] = t[i]; };
-    for (let p = 0; p < 3; p++) { const rl = p % 2 ? r1 : r0, rr = p % 2 ? r0 : r1; for (let y = 0; y < h; y++) line(y * w, 1, w, rl, rr); for (let x = 0; x < w; x++) line(x, w, h, rl, rr); }
+    for (const [rl, rr] of P) { for (let y = 0; y < h; y++) line(y * w, 1, w, rl, rr); for (let x = 0; x < w; x++) line(x, w, h, rl, rr); }
     return a;
   }
 
-  /* A soft outline of a picture in one colour: its shadow or its glow. sigma is in the picture's own pixels. The work is
-     done at a size where the blur is about three pixels, so a huge soft shadow costs no more than a small hard one.
-     Returns { cv, s, pad }: draw cv at 1 / s of its size, moved up and left by pad / s. double: laid on twice (a glow). */
+  // A halo is made small: HR is what shrinking and enlarging add to the blur (measured, in small pixels squared) and HS
+  // the blur aimed at there (three boxes of 7 plus HR)
+  const HR = 1.2, HS = Math.sqrt(12 + HR);
   function halo(src, colour, sigma, double, maxS) {
-    sigma = Math.max(0, +sigma || 0); const s = cl(sigma > 3 ? 3 / sigma : 1, 0.04, maxS || 1), ss = sigma * s, pad = Math.ceil(ss * 3) + 2;
+    sigma = Math.max(0, +sigma || 0); const aim = sigmaOf(sigma) || sigma, s = cl(sigma > 6 ? HS / aim : 1, 0.04, maxS || 1), ss = s < 1 ? Math.sqrt(Math.max(0.3, aim * s * aim * s - HR)) : sigma, pad = Math.ceil(aim * s * 3) + 2;
     const w = Math.max(1, Math.round(src.width * s)), h = Math.max(1, Math.round(src.height * s)), W = w + pad * 2, H = h + pad * 2; if (W * H > 16e6) return null;
-    const c = mk(W, H), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = s < 0.5 ? 'high' : 'low'; g.drawImage(src, pad, pad, w, h);
+    const c = mk(W, H), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = s < 0.5 && !maxS ? 'high' : 'low'; g.drawImage(src, pad, pad, w, h);
     const im = g.getImageData(0, 0, W, H), d = im.data, a = new Float32Array(W * H); for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
     blur1(a, W, H, ss); const [r, gg, b] = hexRgb(colour);
     for (let i = 0; i < a.length; i++) { let v = a[i] / 255; if (double) v = 1 - (1 - v) * (1 - v); d[i * 4] = r; d[i * 4 + 1] = gg; d[i * 4 + 2] = b; d[i * 4 + 3] = v * 255 + 0.5; }
-    g.putImageData(im, 0, 0); return { cv: c, s, pad };
+    g.putImageData(im, 0, 0); return { cv: c, s, sx: w / src.width, sy: h / src.height, pad };
   }
 
   /* Ready made looks for a picture: each is a set of the same adjustments the sliders make (so a look can be tuned after),
@@ -121,5 +126,5 @@ const ThumbFX = (() => {
       d[i + 3] = Math.round(a * Math.max(0, Math.min(1, (t - 0.42) * 7))); }
     g.putImageData(src, 0, 0);
   }
-  return { mk, cl, hexRgb, rgbHex, edt, blur1, halo, LOOKS, lookOf, settings, plain, adjust, blurred, grade, gritty };
+  return { mk, cl, hexRgb, rgbHex, edt, blur1, sigmaOf, halo, LOOKS, lookOf, settings, plain, adjust, blurred, grade, gritty };
 })();

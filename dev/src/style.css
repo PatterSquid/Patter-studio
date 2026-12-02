@@ -660,6 +660,7 @@ body:not(.thb) #thumbWs{display:none!important}
 .th-egrid{grid-template-columns:repeat(5,1fr)}
 .th-stage{background:#0c1424 repeating-conic-gradient(#0e182b 0 25%,#0b1322 0 50%) 0 0/22px 22px;user-select:none}
 .th-cv,.th-ov{position:absolute;left:0;top:0;width:100%;height:100%;display:block;box-shadow:none;border-radius:0}
+.th-page{position:absolute;left:0;top:0;width:10px;height:10px;background:#000;box-shadow:0 10px 34px rgba(0,0,0,.6);pointer-events:none;will-change:transform}
 .th-ime{position:absolute;width:2px;height:20px;opacity:0;padding:0;margin:0;border:0;resize:none;overflow:hidden;pointer-events:none;white-space:pre;font-size:16px}
 .th-float{position:absolute;left:0;top:0;display:flex;align-items:center;gap:1px;padding:3px;background:#16243f;border:1px solid #33486f;border-radius:10px;box-shadow:0 6px 22px rgba(0,0,0,.55);z-index:2;will-change:transform}
 .th-float[hidden]{display:none}.th-float .th-ib{width:30px;height:30px}

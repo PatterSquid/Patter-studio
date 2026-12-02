@@ -36,9 +36,17 @@ const Thumb = (() => {
     const cv = W.cv, ov = W.ov, st = W.stage; if (!cv || !st || !W.cfg) return; const r = stageBox(); if (!(r.width > 20 && r.height > 20)) return; const dpr = window.devicePixelRatio || 1, [PW, PH] = dims(W.cfg);
     const t0 = W.rec ? performance.now() : 0; viewCalc(r); const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; ov.width = w; ov.height = h; }
     const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); const k = W.k * dpr, ox = Math.round(W.ox * dpr), oy = Math.round(W.oy * dpr);
-    g.save(); g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 26 * dpr; g.shadowOffsetY = 8 * dpr; g.fillStyle = '#000'; g.fillRect(ox, oy, PW * k, PH * k); g.restore();
-    const hide = new Set(); if (W.brush) hide.add(W.brush.id); if (W.crop) hide.add(W.crop.id); W.cache.stale = false;
-    C.renderAt(g, W.cfg, k, ox, oy, { cache: W.cache, fast: W.fast, hide, flatId: W.edit ? W.edit.id : null });
+    if (W.page) { const ps = W.page.style, tr = 'translate(' + ox / dpr + 'px,' + oy / dpr + 'px)'; if (ps.transform !== tr) ps.transform = tr; const pw = PW * W.k + 'px', ph = PH * W.k + 'px'; if (ps.width !== pw) { ps.width = pw; ps.height = ph; } }
+    const hide = new Set(); if (W.brush) hide.add(W.brush.id); if (W.crop) hide.add(W.crop.id); W.cache.stale = false; const O = { cache: W.cache, fast: W.fast, hide, flatId: W.edit ? W.edit.id : null, dpr };
+    /* While the hand is on what is chosen (dragging it, or moving one of its sliders) nothing else on the thumbnail can
+       change, so everything under it and everything over it are each kept as one flat picture: a frame is then two plain
+       copies and the chosen layers, however much else is on the thumbnail. */
+    const all = Ls(), idx = W.fast && !W.brush && !W.crop ? W.sel.map(id => all.findIndex(L => L && L.id === id)).filter(i => i >= 0) : [];
+    if (idx.length && idx.length < all.length) { const lo = Math.min(...idx), hi = Math.max(...idx), key = [lo, hi, all.length, k, ox, oy, w, h, O.flatId].join('|');
+      if (!W.flat || W.flat.key !== key) { const below = W.flat ? W.flat.below : FX.mk(w, h), above = W.flat ? W.flat.above : FX.mk(w, h); for (const c of [below, above]) { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } else c.getContext('2d').clearRect(0, 0, w, h); }
+        C.renderAt(below.getContext('2d'), W.cfg, k, ox, oy, Object.assign({}, O, { fast: false, from: 0, to: lo - 1 })); C.renderAt(above.getContext('2d'), W.cfg, k, ox, oy, Object.assign({}, O, { fast: false, from: hi + 1, to: all.length - 1, noBg: true })); W.flat = { key, below, above, top: hi < all.length - 1 }; }
+      g.drawImage(W.flat.below, 0, 0); C.renderAt(g, W.cfg, k, ox, oy, Object.assign({}, O, { from: lo, to: hi, noBg: true })); if (W.flat.top) g.drawImage(W.flat.above, 0, 0); }
+    else { if (W.flat && !W.fast) W.flat = null; C.renderAt(g, W.cfg, k, ox, oy, O); }
     if (W.brush) paintBrush(g, k, ox, oy); if (W.crop) paintCrop(g, k, ox, oy);
     paintOverlay(); if (W.feed) P().feed(); if (W.zl !== W.k) { W.zl = W.k; P().zoomLabel(); }
     if (W.cache.stale && !W.fast) { W.cache.stale = false; redraw(); }
@@ -75,7 +83,8 @@ const Thumb = (() => {
 
   /* ---------- finding things ---------- */
   function hitLayer(p, skipLocked) { const a = Ls(); for (let i = a.length - 1; i >= 0; i--) { const L = a[i]; if (!C.okLayer(L) || (skipLocked && L.lock)) continue; const q = C.local(L, p); if (Math.abs(q[0]) <= L.w / 2 && Math.abs(q[1]) <= L.h / 2) {
-        if (L.k === 'image' && ((L.cut && L.cut.on !== false) || (L.frame && L.frame.k && L.frame.k !== 'none')) && !C.paintAt(W.cache.m.get(L.id), L, q)) continue; return L; } } return null; }
+        // a click through the gap of a cut out, a frame, a ring or an arrow reaches what is behind it
+        if (((L.k === 'image' && ((L.cut && L.cut.on !== false) || (L.frame && L.frame.k && L.frame.k !== 'none'))) || L.k === 'shape') && !W.sel.includes(L.id) && !C.paintAt(W.cache.m.get(L.id), L, q)) continue; return L; } } return null; }
   const groupOf = L => L && L.group ? Ls().filter(x => x.group === L.group).map(x => x.id) : L ? [L.id] : [];
   function setSel(ids, quiet) { ids = [...new Set(ids)].filter(id => byId(id)); const same = ids.length === W.sel.length && ids.every((id, i) => id === W.sel[i]); if (W.edit && !(ids.length === 1 && ids[0] === W.edit.id)) endEdit(); if (W.crop && !(ids.length === 1 && ids[0] === W.crop.id)) endCrop(true);
     W.sel = ids; if (!same && !quiet) { P().panels(); P().layersList(); P().bar(); } redraw(); }
@@ -389,7 +398,7 @@ const Thumb = (() => {
     let ws = document.getElementById('thumbWs'); if (!ws) { ws = H('div', { id: 'thumbWs' }); document.querySelector('main').append(ws); } W.root = ws; ws.innerHTML = '';
     W.stage = H('div', { className: 'th-stage' }); W.cv = H('canvas', { className: 'th-cv' }); W.ov = H('canvas', { className: 'th-ov', tabIndex: 0, 'aria-label': 'The thumbnail: click to choose, drag to move, double click words to type' });
     W.ime = H('textarea', { className: 'th-ime', wrap: 'off', spellcheck: false, autocapitalize: 'off', 'aria-label': 'Typing on the thumbnail', tabIndex: -1 }); W.float = H('div', { className: 'th-float', hidden: true });
-    W.stage.append(W.cv, W.ov, W.ime, W.float, H('div', { className: 'th-say', 'aria-live': 'polite' }), H('div', { className: 'th-feed', hidden: true }), P().zoomBox());
+    W.page = H('div', { className: 'th-page' }); W.flat = null; W.stage.append(W.page, W.cv, W.ov, W.ime, W.float, H('div', { className: 'th-say', 'aria-live': 'polite' }), H('div', { className: 'th-feed', hidden: true }), P().zoomBox());
     ws.append(P().top(), H('div', { className: 'th-body' }, P().rail(), H('div', { className: 'th-drawer' }), W.stage, P().side()));
     wireStage(); wireIme(); P().drawer(); P().panels(); P().layersList(); P().bar();
     if (!W._ro) W._ro = new ResizeObserver(() => redraw()); W._ro.disconnect(); W._ro.observe(W.stage);
