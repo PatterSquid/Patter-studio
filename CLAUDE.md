@@ -501,8 +501,9 @@ part and keep the rest.
   picking a layout while cropping left the crop on a layer that was gone.
 * **Numbers** (ms a frame, median, published to now; here, screen at scale 2): drag the photograph 209 to 6, drag
   words 208 to 6, resize the photograph 256 to 8, sticker edge slider 239 to 11, brightness 327 to 13, shadow softness
-  230 to 9, see through 219 to 8, words outline 204 to 17, words size 238 to 11, typing 228 to 15; new: zoom 10, pan
-  close up 9, typing on the picture 13, turning 8. The first frame of a gesture is 20 to 45 (the flats being made);
+  230 to 10, see through 219 to 8, words outline 204 to between 10 and 17, words size 238 to 13, typing 228 to 15; new:
+  zoom 8 to 10, pan close up 8, typing on the picture 13 to 18, turning 8 to 10 (the figures move a couple of ms from run
+  to run here). The first frame of a gesture is 20 to 45 (the flats being made);
   after a first zoom in, a photograph's close up picture is one frame of about 200 once the hand has rested. Nothing is
   drawn while nothing is touched. Showing a photograph's settings 16 to 9 (the look tiles are kept). It holds 10 to 40
   MB of pictures after 900 random actions (`Thumb._held()`). All of it measured here, not on his laptop: if he says
