@@ -1226,6 +1226,14 @@ is in commit 65d1595 and in the OpenGameArt copy if he wants it back: `INTRO_MUS
 down (a written tune, a pub tune, dance): do not put music back unless he asks for it, and then ask what he has
 in mind before picking.
 
+**His sixth message** (five minutes later): "Its good like that. The sounds shoving the squid out should be angry guy
+though. And the guy laughing on the bike sounds like a banshee, he should be a scottish ned laughing". So **no music
+is settled**, and two voices were changed (below, "The two voices"). He was sent `Intro 6.mp4` and told plainly that
+neither voice is a Scot (none could be had from here) and that his own voice would be the surest: if he records a
+few angry shouts and a ned's laugh (the Audio tab records a WAV) and attaches them, put them in `introsound/src/`
+under a folder of their own, use them in place of these two and say so in `notice.py` (his own recordings need no
+licence line, only "his own voice").
+
 * **The rules kept.** The intro is exactly as long as it was (`B.end` 14.449 s plus the hold) and every beat in
   `IntroScenes.B` is where it was, so videos that carry it stay in step. Same settings, same panel. New beats only add:
   `B.sh` (the three heaves of the shove), `B.rat` (two thumps on the door before it bursts), `B.gl` (the three gulps),
@@ -1307,7 +1315,7 @@ in mind before picking.
     splat it is clean, wide and at `TITLE_DB` (its average level in the finished mix, 19.5 dB under full scale)
     under the title, to the end. With music the base stem is 25 s long so it lasts through the longest hold (10 s)
     and intro.js fades the last 0.8 s (`INTRO_SOUND.music` says which track the stems hold; with none the stem is
-    17.4 s and the fade half a second, as before). `soundKey` ends in 4.
+    17.4 s and the fade half a second, as before). `soundKey` ends in 5.
   * **Where dance music that needs no credit can be had from here**: github.com/zuujis-cc0 (81 repositories,
     `opengameart-music` to `opengameart-music-81`: OpenGameArt's CC0 music, a folder an entry named as its page is,
     so opengameart.org/content/NAME is where to check the licence; file lists with a blobless clone, a file with
@@ -1322,10 +1330,23 @@ in mind before picking.
     rest, FreePD) are still listed and are only ever heard from the pub, with nothing under the title. To change
     track: set the default in `build`, run with `INTRO_SFX` and `--collect`, take the old file out of
     `introsound/src/`, add its credit to `notice.py` and run it, build.
-  * What else is in it: the city far off; the pub's crowd and laughs; thumps on the door, the burst, a wet squeeze and pop; grunts,
-    scuffs and cloth for the shove; a swish, punch and thud for the boot; a slide whistle up and over for the flight; the
+  * **The two voices** (make.py, the shove and the ned). The man throwing him out was three low creature grunts,
+    barely heard: he is now a real man shouting (`angry`: four attack cries from "Voice Clip Pack - Male Adventurer
+    RPG" by wolfwoot, Brandon Song, CC0, a deep voiced actor; one a heave with its loudest moment on the heave, a
+    bigger one rising into the boot; in the doorway, with a little of the bar's room). The ned's laugh was a man's
+    laugh pitched up two semitones with a big fall in pitch going past (the "banshee"): it is now a young man's
+    quick "ha ha ha ha" as recorded (`laugh1.wav`, OwlishMedia's Sound Effects Pack, CC0), three times, each a
+    little different: quietly as he bears down, loud just after the splash, and riding off, with no more fall in
+    pitch than a bike gives and no falling away with distance (a voice carries). Picked by measurement:
+    `introsound/voice_scan.py` (length, pitch, bursts a second), `laugh_shape.py` (a laugh burst by burst),
+    `formants.py` (a rough guide to the speaker's size). **CC0 voices that can be had from here**: the copy of
+    OpenGameArt's CC0 sound effects (github.com/zuujis-cc0, `opengameart-sound-effect` to `-12`, a folder an entry;
+    check each on its own OpenGameArt page: some there are OGA BY or CC BY). Nothing found is Scottish, and no
+    words are used (every voice pack's words are in an American accent).
+  * What else is in it: the city far off; the pub's crowd and laughs; thumps on the door, the burst, a wet squeeze and pop; the angry
+    man's shouts, scuffs and cloth for the shove; a swish, punch and thud for the boot; a slide whistle up and over for the flight; the
     road (thuds, a scrape, grit); the slam; a slurp, a pop and a spring as he gets up; the cap, the bottle; the BMX
-    (freewheel, a bell, his laugh going past with the pitch dropping, the puddle, drips after); three real gulps; his
+    (freewheel, a bell, his laugh, the puddle, drips after); three real gulps; his
     belly, two heaves, the spew; the splat; the cone whistling down onto a log drum and a conga.
   * Loudness: matched to the old sound (20.3 LUFS under full scale, peaks 1.6 under), so it sits in his videos as
     before (with music under the title that figure is taken without it, and the whole then measures 18.0 under). **It was mixed by measurement, not by ear** (no ears here: levels, spectrograms, the beats): when
