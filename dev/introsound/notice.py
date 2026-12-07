@@ -4,7 +4,9 @@ import os, collections
 HERE = os.path.dirname(os.path.abspath(__file__)); used = [l.strip() for l in open(os.path.join(HERE, 'used.txt')) if l.strip()]
 esc = {l.split('\t')[0]: l.rstrip('\n').split('\t')[1:] for l in open(os.path.join(HERE, 'esc50.tsv'))}
 LAV = 'https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds'
-G = [('freepd/', 'The tune on the pub\'s jukebox: "Bar Brawl"', 'Bryan Teoh (FreePD Music). The file\'s own tag: "This piece was composed and dedicated to the Public Domain in 2020"', 'CC0 1.0', 'https://github.com/0lhi/FreePD (a copy of freepd.com, which has since closed)'),
+G = [('oga/Of Far Different Nature', 'The music: "Bouncer"', 'Of Far Different Nature (fardifferent.carrd.co), who posted it to OpenGameArt.org as CC0 (https://opengameart.org/content/bouncer-0; the file\'s own name and tag say "(CC0)")', 'CC0 1.0', 'https://github.com/zuujis-cc0/opengameart-music-63 (a copy of OpenGameArt\'s CC0 music, in the folder `bouncer-0`)'),
+ ('oga/', 'Music from OpenGameArt.org', 'the artists named in the file names, each listed there as CC0', 'CC0 1.0', 'https://github.com/zuujis-cc0 (copies of OpenGameArt\'s CC0 music)'),
+ ('freepd/', 'Music from FreePD', 'the FreePD composers (Bryan Teoh, Kevin MacLeod, Alexander Nakarada and others), who dedicated it to the public domain', 'CC0 1.0', 'https://github.com/0lhi/FreePD (a copy of freepd.com, which has since closed)'),
  ('lavender-cc0-sounds/kenney_', 'Kenney Impact Sounds and RPG Audio', 'Kenney (kenney.nl)', 'CC0 1.0', 'https://kenney.nl/assets'),
  ('lavender-cc0-sounds/bb - ', 'Ben Burnes sample packs (Slide Whistle, Bottle Plops, Smol Mechanisms)', 'Ben Burnes', 'public domain (CC0)', LAV),
  ('lavender-cc0-sounds/BB_', 'Ben Burnes, Retail Therapy Sample Pack', 'Ben Burnes', 'public domain (CC0)', LAV),

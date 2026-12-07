@@ -1209,6 +1209,15 @@ stuck on his side with a line down it. The joins were made again (below, "His ar
 `Intro 3.mp4` (the whole intro with its sound). If he comes back on the arms again, look first with
 `tests/squid_arms.py` at the pose he means, and change the join, not the arms' look or where the hands go.
 
+**His fourth message** (two hours on, nothing more about the arms): "The music is still a real issue - could you use
+copyright free modern EDM dance music style instead". So the pub tunes are out (the written one, then "Bar Brawl").
+The music is now a real CC0 dance track, "Bouncer" by Of Far Different Nature, and it is used as a dance track is
+(below, "The music"): from the pub while the door is open, a build after the slam, its drop on the title, and on
+under the title to the end. He was sent `Intro 4.mp4` (the whole intro) and `Dance music options.mp4` (the whole
+intro with each of four tracks, numbered: 1 Bouncer, 2 Vengeance Electro, 3 Ascend, 4 Fireworks). He was told the
+choice was made by measurement, not by ear. If he names a number, see "The music"; if he wants it kept inside the
+pub and none under the title, a track without `'drop'` in `MUSIC` does that.
+
 * **The rules kept.** The intro is exactly as long as it was (`B.end` 14.449 s plus the hold) and every beat in
   `IntroScenes.B` is where it was, so videos that carry it stay in step. Same settings, same panel. New beats only add:
   `B.sh` (the three heaves of the shove), `B.rat` (two thumps on the door before it bursts), `B.gl` (the three gulps),
@@ -1267,7 +1276,7 @@ stuck on his side with a line down it. The joins were made again (below, "His ar
   and lays about 120 recordings on them (numpy, scipy, soundfile, ffmpeg with libopus), giving three stems in
   `dev/assets/intro-sound/` (`base.ogg` everything, `ep.ogg` the episode line thumping down, `bonk.ogg` the loose word;
   `info.json` the beats it was made for). `build.py` embeds them as `INTRO_SOUND` (`src/intro_sound.js`, generated,
-  about 0.4 MB in the app); `Intro.soundReady()` reads them once and `stemSound` adds them up for his volume and hold
+  about 0.6 MB in the app); `Intro.soundReady()` reads them once and `stemSound` adds them up for his volume and hold
   (it dies away over the last half second). If they cannot be read the old made up sound still plays. `soundKey` ends in
   2 now, so every video makes its intro sound again by itself.
   * **When a beat moves, run `python3 introsound/make.py` again and build**, or the sound is out of step.
@@ -1275,28 +1284,48 @@ stuck on his side with a line down it. The joins were made again (below, "His ar
   * Every recording is CC0 or public domain, so nothing needs a credit in a video: `introsound/NOTICE.md` names who made
     each one (`notice.py` writes it from `used.txt`: Kenney, rubberduck's OpenGameArt packs, Ben Burnes, VCSL percussion,
     a Red Eclipse city ambience, twelve CC0 Freesound clips from ESC-50 checked one by one against its licence list, and
-    the pub's tune from FreePD).
+    the music from OpenGameArt).
     Only GitHub and jsdelivr can be reached from this workspace, so that is where they came from; keep to CC0 if more
     are added (no CC BY: he would have to credit it under every video).
-  * **The pub's music is a real track**: "Bar Brawl" by Bryan Teoh (FreePD, dedicated to the public domain in 2020;
-    `introsound/src/freepd/`), picked up where it is in full swing with one of its beats landing as the door bursts,
-    heard through the wall, opening up while the door is open, cut off by the ink. `MUSIC` in make.py holds others
-    tried (`INTRO_MUSIC=scotsman`, Kevin MacLeod's pipes, `drunken`, `darkrock`, or `none` for the crowd alone; their
-    files are not in the repo: the whole FreePD collection, all CC0, is at github.com/0lhi/FreePD, about a thousand
-    tracks, and its file list can be had with a blobless clone). If he picks another, set it as the default there,
-    run with `--collect`, then `notice.py`.
+  * **The music** is "Bouncer" by Of Far Different Nature (128 beats a minute; he posted it to OpenGameArt as CC0:
+    opengameart.org/content/bouncer-0, the file's own name says so; `introsound/src/oga/`). `MUSIC` in make.py is
+    (recording, a moment in it, how it is used). With `'drop'` the moment is the track's drop, found to the sample
+    (`onset`) and laid on the splat (`B.splat`), and the track plays as it was made before it: for "Bouncer" that
+    puts its first full stretch on the open door, its own break half a second after the slam and its drop on the
+    title, with no edit. Until the slam it is in the pub with the crowd (through the wall, then the open door,
+    as before). After the slam the same track leaves the pub (`score` in `build`): it starts as the thump through
+    the wall and opens up (a low pass whose corner climbs from 450 Hz to the top of hearing, narrow and to the
+    pub's side at first, lifted 3 dB on the way, giving way up to 4 dB under the scene's own sounds), and from the
+    splat it is clean, wide and at `TITLE_DB` (its average level in the finished mix, 19.5 dB under full scale)
+    under the title, to the end. The base stem is 25 s long so the music lasts through the longest hold (10 s), and
+    intro.js fades the last 0.8 s (it was half a second). `soundKey` ends in 3.
+  * **Where dance music that needs no credit can be had from here**: github.com/zuujis-cc0 (81 repositories,
+    `opengameart-music` to `opengameart-music-81`: OpenGameArt's CC0 music, a folder an entry named as its page is,
+    so opengameart.org/content/NAME is where to check the licence; file lists with a blobless clone, a file with
+    `git show HEAD:path`), and the FreePD copy (github.com/0lhi/FreePD, its Electronic folder). Before using a
+    track check its own OpenGameArt page says CC0: the same artist posts CC BY versions too (Of Far Different
+    Nature's "Loop Box" sets are CC BY: not those). `introsound/scan.py files...` measures tracks for a dance beat
+    (tempo, how regular the kick is, loudest stretches) and `introsound/bars.py file` maps one bar by bar (bass,
+    middle, top, and where it drops): that is how these were picked, there being no ears here. The others tried,
+    all with a drop, are in `MUSIC` (`INTRO_MUSIC=vengeance`, electro house by the same artist, his page says an
+    old track with mastering faults; `ascend`, trance by Tricks and Traps, nearly silent until its drop;
+    `fireworks`, Alexander Nakarada, FreePD); their files are not in the repo. The pub tunes (`barbrawl` and the
+    rest, FreePD) are still listed and are only ever heard from the pub, with nothing under the title. To change
+    track: set the default in `build`, run with `INTRO_SFX` and `--collect`, take the old file out of
+    `introsound/src/`, add its credit to `notice.py` and run it, build.
   * What else is in it: the city far off; the pub's crowd and laughs; thumps on the door, the burst, a wet squeeze and pop; grunts,
     scuffs and cloth for the shove; a swish, punch and thud for the boot; a slide whistle up and over for the flight; the
     road (thuds, a scrape, grit); the slam; a slurp, a pop and a spring as he gets up; the cap, the bottle; the BMX
     (freewheel, a bell, his laugh going past with the pitch dropping, the puddle, drips after); three real gulps; his
-    belly, two heaves, the spew; the splat; the cone whistling down onto a log drum and a conga. No music under the title.
-  * Loudness is matched to the old sound (integrated 20.3 LUFS under full scale, peaks 2.7 dB under), so it sits in his
-    videos as before. **It was mixed by measurement, not by ear** (no ears here: levels, spectrograms, the beats): when
+    belly, two heaves, the spew; the splat; the cone whistling down onto a log drum and a conga.
+  * Loudness: the scene's own sounds are matched to the old sound (20.3 LUFS under full scale measured without the
+    title's music), so they sit in his videos as before; with the music under the title the whole measures 18.0
+    under, peaks 1.5 under. **It was mixed by measurement, not by ear** (no ears here: levels, spectrograms, the beats): when
     he says a sound is wrong, change that event in `make.py` (each is a line with its recording, time, level and place).
 * **Numbers** (here, software drawing): a frame at full HD averages 193 ms against 188 for the published intro (the
   squid's own drawing is nearly all of it; the same after the arms were joined again), the helpers draw it the same as
   the page (`intro_workers.py`: nothing, or a hundredth of a level at a blurred frame, a few thin lines at the edge
-  of a smear that were there before), the app is 5.85 MB against 5.40.
+  of a smear that were there before), the app is 6.04 MB against 5.40 (the sound is 0.6 MB of it).
 * **Tests** (`dev/tests/`): `intro_trace.js` (node, no browser: jumps and key order; works on the published build too),
   `intro_render.py OUT` (frames or a contact sheet: `SHEET`, `AT`, `FROM`, `TO`, `EP`, `WAV=1` saves the sound),
   `intro_time.py [port] [fps]` (frame times at full HD, second by second), `intro_workers.py` (helpers against the

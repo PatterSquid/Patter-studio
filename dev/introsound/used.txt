@@ -10,7 +10,6 @@ esc50/laughing/5-263775-B-26.wav
 esc50/water_drops/3-156907-A-15.wav
 esc50/water_drops/3-164594-A-15.wav
 esc50/water_drops/4-188293-A-15.wav
-freepd/Bar Brawl.mp3
 lavender-cc0-sounds/100-CC0-SFX/door_close_04.ogg
 lavender-cc0-sounds/100-CC0-SFX/glass_02.ogg
 lavender-cc0-sounds/100-CC0-SFX/glass_03.ogg
@@ -109,6 +108,7 @@ lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth2.ogg
 lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth3.ogg
 lavender-cc0-sounds/kenney_rpgaudio/Audio/doorOpen_1.ogg
 lavender-cc0-sounds/kenney_rpgaudio/Audio/handleSmallLeather.ogg
+oga/Of Far Different Nature - Bouncer (CC0).mp3
 redeclipse-ambience/city_15.ogg
 stargate-sample-pack/sgossner/VCSL/Membranophones/Bass Drum 1/BDrumNew_hit_v2_rr1_Sum.wav
 stargate-sample-pack/sgossner/VCSL/Membranophones/Conga/Conga_HitN_v3_rr1_Sum.wav

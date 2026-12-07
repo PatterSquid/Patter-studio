@@ -851,8 +851,8 @@ void main(){
   function stemSound(cfg, sr) { const D = duration(cfg), N = Math.ceil(D * sr), Lc = new Float32Array(N), Rc = new Float32Array(N), S = STEMS, n0 = Math.min(N, S.base[0].length); Lc.set(S.base[0].subarray(0, n0)); Rc.set(S.base[1].subarray(0, n0));
     const lay = (stem, t0) => { const i0 = Math.round(t0 * sr), n = Math.min(stem[0].length, N - i0); for (let k = 0; k < n; k++) { Lc[i0 + k] += stem[0][k]; Rc[i0 + k] += stem[1][k]; } };
     if (epOf(cfg)) { lay(S.ep, INTRO_SOUND.epAt); if (epOf(cfg).trim().split(/\s+/).length > 1) lay(S.bonk, INTRO_SOUND.epAt); }
-    // his volume (0.9 is as mixed), peaks rounded off if he turns it up, and whatever the hold it dies away over the last half second
-    const vv = cfg.sound && cfg.sound.vol != null ? +cfg.sound.vol : 0.9, g = (isFinite(vv) ? cl(vv, 0, 1.5) : 0.9) / 0.9, fo = Math.min(N, Math.round(0.5 * sr)), soft = v => { const a = Math.abs(v); return a <= 0.8 ? v : Math.sign(v) * (0.8 + 0.19 * Math.tanh((a - 0.8) / 0.19)); };
+    // his volume (0.9 is as mixed), peaks rounded off if he turns it up, and whatever the hold it dies away over the last 0.8 s (there is music under the title now: half a second cut it short)
+    const vv = cfg.sound && cfg.sound.vol != null ? +cfg.sound.vol : 0.9, g = (isFinite(vv) ? cl(vv, 0, 1.5) : 0.9) / 0.9, fo = Math.min(N, Math.round(0.8 * sr)), soft = v => { const a = Math.abs(v); return a <= 0.8 ? v : Math.sign(v) * (0.8 + 0.19 * Math.tanh((a - 0.8) / 0.19)); };
     for (let i = 0; i < N; i++) { const f = i > N - fo ? (N - i) / fo : 1; Lc[i] = soft(Lc[i] * g) * f; Rc[i] = soft(Rc[i] * g) * f; }
     if (cfg.sound && cfg.sound.on === false) { Lc.fill(0); Rc.fill(0); } return { L: Lc, R: Rc, sr }; }
   function sound(cfg, sr = 48000) { if (styleOf(cfg) === 'swally' && STEMS && sr === 48000) return stemSound(cfg, sr);
@@ -960,7 +960,7 @@ void main(){
     for (let i = 0; i < n; i++) { dv.setInt16(44 + i * 4, Math.round(cl(L[i], -1, 1) * 32767), true); dv.setInt16(46 + i * 4, Math.round(cl(R[i], -1, 1) * 32767), true); }
     return new Blob([buf], { type: 'audio/wav' }); }
   // What the sound depends on, so a clip in a video can find (or make) the right one
-  const soundKey = cfg => JSON.stringify([styleOf(cfg), nameOf(cfg).length, styleOf(cfg) === 'neon' ? neonKey(cfg) : 0, !!lineOf(cfg), !!epOf(cfg), +(+cfg.hold || 0).toFixed(2), cfg.sound && cfg.sound.on === false ? 0 : 1, +(cfg.sound && cfg.sound.vol != null ? +cfg.sound.vol : 0.9).toFixed(2), epOf(cfg).trim().split(/\s+/).length > 1 ? 2 : 1, 2]);
+  const soundKey = cfg => JSON.stringify([styleOf(cfg), nameOf(cfg).length, styleOf(cfg) === 'neon' ? neonKey(cfg) : 0, !!lineOf(cfg), !!epOf(cfg), +(+cfg.hold || 0).toFixed(2), cfg.sound && cfg.sound.on === false ? 0 : 1, +(cfg.sound && cfg.sound.vol != null ? +cfg.sound.vol : 0.9).toFixed(2), epOf(cfg).trim().split(/\s+/).length > 1 ? 2 : 1, 3]);
   const soundId = cfg => 'builtin-introtab-' + hash(soundKey(cfg)).toString(36);
   const making = {};
   function ensureSound(cfg) { if (typeof CutMedia === 'undefined') return Promise.resolve(null); const id = soundId(cfg); if (CutMedia.info(id)) return Promise.resolve(id);

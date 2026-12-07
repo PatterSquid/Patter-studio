@@ -7,17 +7,21 @@
 
 Every recording is CC0 or public domain (who made each one is in introsound/NOTICE.md), so nothing has to be credited
 in a video. The beats are read from src/intro_scenes.js through node, so when the animation's timing changes this is
-run again and the sound follows. Three stems, 48 kHz stereo, the same length:
-  base  everything that is always there
+run again and the sound follows. Three stems, 48 kHz stereo:
+  base  everything that is always there, with the music (it runs on under the title for as long as the longest hold)
   ep    the episode line thumping down (only when there is an episode)
   bonk  the loose word bouncing and landing squint (only when the episode has more than one word)
 Nothing here is in the app: build.py embeds the three Ogg Opus files and intro.js adds them up."""
 import numpy as np, soundfile as sf, scipy.signal as sg, subprocess, json, os, sys, math, shutil
-SR = 48000; EPLEN = 3.2
+SR = 48000; EPLEN = 3.2; TITLE_DB = float(os.environ.get('INTRO_TITLE_DB', '-19.5'))   # how loud the music is under the title, in the finished mix (its average level)
 HERE = os.path.dirname(os.path.abspath(__file__)); DEV = os.path.dirname(HERE)
 ROOTS = [os.path.join(HERE, 'src')] + ([os.environ['INTRO_SFX']] if os.environ.get('INTRO_SFX') else [])
 OUT = os.environ.get('INTRO_OUT') or os.path.join(DEV, 'assets', 'intro-sound'); TMP = os.environ.get('INTRO_TMP', '/tmp/introsound')
-MUSIC = {'barbrawl': ('freepd/Bar Brawl.mp3', 62), 'scotsman': ('freepd/Sober Scotsman.mp3', 60), 'drunken': ('freepd/Drunken Party.mp3', 30), 'windy': ('freepd/Windy Old Weather.mp3', 30), 'folk': ('freepd/Folk Song.mp3', 120), 'hillbilly': ('freepd/Hillbilly Swing.mp3', 40), 'darkrock': ('freepd/Dark Rock.mp3', 60), 'barroom': ('freepd/Barroom Ballet.mp3', 30)}
+# the music: (recording, a moment in it, how it is used). 'drop': the moment is the track's drop, which lands as the ink hits the
+# lens (the bars before it are heard from the pub, then build); without it the moment is where the track is in full swing and it
+# is only ever heard from the pub, as the first tunes were
+MUSIC = {'bouncer': ('oga/Of Far Different Nature - Bouncer (CC0).mp3', 37.58, 'drop'), 'vengeance': ('oga/Of Far Different Nature - Vengeance Electro (CC0).mp3', 101.34, 'drop'),
+         'ascend': ('oga/Tricks and Traps - Ascend.ogg', 29.66, 'drop'), 'fireworks': ('freepd/Fireworks.mp3', 51.66, 'drop'), 'barbrawl': ('freepd/Bar Brawl.mp3', 62), 'scotsman': ('freepd/Sober Scotsman.mp3', 60), 'drunken': ('freepd/Drunken Party.mp3', 30), 'windy': ('freepd/Windy Old Weather.mp3', 30), 'folk': ('freepd/Folk Song.mp3', 120), 'hillbilly': ('freepd/Hillbilly Swing.mp3', 40), 'darkrock': ('freepd/Dark Rock.mp3', 60), 'barroom': ('freepd/Barroom Ballet.mp3', 30)}
 LV = 'lavender-cc0-sounds/'; KI = LV + 'kenney_impactsounds/Audio/'; KR = LV + 'kenney_rpgaudio/Audio/'; SP = LV + '40-cc0-water-splash-slime-sfx/'; CR = LV + '80-CC0-creature-SFX/'; CR2 = LV + '80-CC0-creature-sfx-2/'
 BF = LV + '75-cc0-breaking-falling-hit-sfx/'; C1 = LV + '100-CC0-SFX/'; C2 = LV + '100-cc0-sfx-2/'; WO = LV + 'Micro Pack - Organic Wooshes/'; WH = LV + 'bb - Slide Whistle (Aug 2021)/'; ST = 'stargate-sample-pack/'; ES = 'esc50/'; MP = 'meta-piano/'
 used = set(); _c = {}
@@ -104,18 +108,26 @@ def beats():
     return json.loads(subprocess.run(['node', '-e', js, os.path.join(DEV, 'src', 'intro_scenes.js')], capture_output=True, text=True, check=True).stdout)
 
 def build():
-    B = beats(); TAIL = 3.0; D = B['end'] + TAIL; N = int(D * SR); t = np.arange(N) / SR
+    mkey = os.environ.get('INTRO_MUSIC', 'bouncer'); M = MUSIC[mkey if mkey in MUSIC else 'bouncer']; DROP = mkey != 'none' and len(M) > 2 and M[2] == 'drop'
+    B = beats(); TAIL = 10.6 if DROP else 3.0; D = B['end'] + TAIL; N = int(D * SR); t = np.arange(N) / SR; T = B['splat']   # music under the title has to last through the longest hold
     scene, pubdry, amb, title, ep, bonk = Bus(N), Bus(N), Bus(N), Bus(N), Bus(N), Bus(N)
     sm = lambda v: np.clip(v, 0, 1) ** 2 * (3 - 2 * np.clip(v, 0, 1))
 
     # ---------- the street at night: the city a long way off ----------
     c = hp(load('redeclipse-ambience/city_15.ogg'), 70); amb.add(level(cut(c, 8, 8 + D), -33), 0, 0, 0.42); amb.add(level(cut(c, 31, 31 + D), -33), 0, 0, 0.58)
 
-    # ---------- the pub: the jukebox is a real track (FreePD, CC0), the crowd; all heard from the street ----------
-    # the track is picked up where it is in full swing, with one of its beats landing as the door bursts
-    mkey = os.environ.get('INTRO_MUSIC', 'barbrawl'); mname, mat = MUSIC[mkey if mkey in MUSIC else 'barbrawl']; mL, mR = stereo(mname); lo = lp(np.abs(lp(hp((mL + mR) / 2, 40), 160)), 12); on = np.maximum(0, np.diff(lo, prepend=lo[0]))
-    a0 = int((mat - 1.0) * SR); s_on = (a0 + int(np.argmax(on[a0:a0 + 2 * SR]))) / SR; m0 = int((s_on - B['open']) * SR); nm = int((B['splat'] + 0.6) * SR)
-    g = (0 if mkey == 'none' else db(-19)) / rms((mL[m0:m0 + nm] + mR[m0:m0 + nm]) / 2); pubdry.L[:nm] += mL[m0:m0 + nm] * g; pubdry.R[:nm] += mR[m0:m0 + nm] * g   # INTRO_MUSIC=none: the crowd alone
+    # ---------- the pub: its music is a real track (CC0), and the crowd; heard from the street ----------
+    mL, mR = stereo(M[0]); mono = (mL + mR) / 2; kick = lp(np.abs(lp(hp(mono, 40), 160)), 50); on = np.maximum(0, np.diff(kick, prepend=kick[0]))
+    def onset(at, half):    # where the beat nearest a moment really starts (the rise is followed back to its foot)
+        a0 = int((at - half) * SR); k = a0 + int(np.argmax(on[a0:a0 + int(2 * half * SR)])); pk = on[k]
+        while k > a0 and on[k - 1] > 0.15 * pk: k -= 1
+        return k / SR
+    if DROP: m0 = int((onset(M[1], 0.25) - T) * SR)             # the drop lands on the splat; before it the track plays as it was made
+    else: m0 = int((onset(M[1], 1.0) - B['open']) * SR)        # picked up in full swing, a beat landing as the door bursts
+    nm = N if DROP else int((T + 0.6) * SR); seg = lambda x: np.pad(x[max(0, m0):max(0, m0) + nm + min(0, m0)], (max(0, -m0), 0)); sL, sR = seg(mL), seg(mR); sL = np.pad(sL, (0, nm - len(sL))); sR = np.pad(sR, (0, nm - len(sR)))
+    ref = (sL + sR)[int(T * SR):int((T + 8) * SR)] / 2 if DROP else (sL + sR) / 2; g = (0 if mkey == 'none' else db(-19)) / rms(ref); sL = (sL * g).astype(np.float32); sR = (sR * g).astype(np.float32)   # INTRO_MUSIC=none: the crowd alone
+    inpub = (1 - sm((t[:nm] - B['slam']) / 1.0)) if DROP else 1.0   # with a drop to come the pub's own sound gives way, after the door slams, to the build
+    pubdry.L[:nm] += sL * inpub; pubdry.R[:nm] += sR * inpub
     r = np.random.default_rng(7)
     # the bar: a crowd cheering and clapping, and folk laughing
     cheer = [level(load(ES + 'clapping/5-221567-A-22.wav'), -24), level(load(ES + 'clapping/5-221568-A-22.wav'), -24)]
@@ -248,7 +260,26 @@ def build():
         for nm, bx in (('amb', amb), ('pub', pub), ('scene', scene), ('title', title)):
             m = (bx.L + bx.R) / 2; X = np.abs(np.fft.rfft(m)) ** 2; f = np.fft.rfftfreq(len(m), 1 / SR); print('%-6s rms %5.1f dB |' % (nm, 20 * math.log10(rms(m))), ' '.join('%d-%d: %4.1f' % (a0, b0, 10 * math.log10(X[(f >= a0) & (f < b0)].sum() / len(m) ** 2 + 1e-20)) for a0, b0 in ((60, 150), (150, 400), (400, 1000), (1000, 3000), (3000, 8000), (8000, 20000))))
     base = Bus(N); base.mix(amb); base.mix(pub); base.mix(scene); base.mix(title)
-    return B, D, base, ep, bonk
+    def score(top):
+        """the music once the door has slammed: the same track, no longer in the pub. It starts as the thump through the wall and
+        opens up bar by bar (a low pass whose corner climbs from 450 Hz to the top of hearing: what a DJ does into a drop),
+        narrow and to the pub's side at first, and at the splat it is all there, wide and clean, for the title. top: its level there."""
+        out = Bus(N)
+        if not DROP: return out
+        tS = B['slam']; u = np.clip((t - tS) / (T - tS), 0, 1); i0, i1 = int(tS * SR), int(T * SR); fc = 450 * 40 ** (u ** 1.5)
+        def opening(x):     # a two pole low pass that can be moved while it runs
+            y = x.astype(np.float64).copy(); y[:i0] = 0; a = b = 0.0; gk = np.tan(np.pi * np.minimum(fc[i0:i1], 0.45 * SR) / SR); R = 1 / (2 * 0.71)
+            for i in range(i1 - i0):
+                gg = gk[i]; v = x[i0 + i]; hpv = (v - (2 * R + gg) * a - b) / (1 + 2 * R * gg + gg * gg); bp = gg * hpv + a; a = gg * hpv + bp; lpv = gg * bp + b; b = gg * bp + lpv; y[i0 + i] = lpv
+            return y
+        fL, fR = opening(sL), opening(sR); mid = (fL + fR) / 2; side = (fL - fR) / 2 * np.where(t < T, u ** 1.5, 1.0)
+        lev = np.where(t >= T, top, 3.0 * u); lev = lp(lev, 60, 1)     # the build is a quieter stretch of the track: it is lifted a little as it goes, and the drop still lands 3 dB and a whole bass line above it
+        # it gives way under the scene's own sounds (up to 4 dB) and, less, under the title's
+        def under(bx, deep, floor):
+            e = np.sqrt(np.maximum(lp(((bx.L + bx.R) / 2) ** 2, 7), 1e-12)); return -np.clip((20 * np.log10(e) - floor) * 0.4, 0, deep)
+        duck = np.where(t < T, under(scene, 4, -28), under(title, 2.5, -26)); gain = 10 ** ((lev + duck) / 20) * sm((t - tS) / 1.0); lean = 0.22 * (1 - u) * (t < T)
+        out.L = ((mid + side) * gain * (1 + lean)).astype(np.float32); out.R = ((mid - side) * gain * (1 - lean)).astype(np.float32); return out
+    return B, D, base, ep, bonk, score, mkey
 
 def limit(L, R, ceil=0.84):     # peaks held under the ceiling by a gain that looks 4 ms ahead and lets go over 90 ms
     pk = np.maximum(np.abs(L), np.abs(R)); w = int(0.004 * SR); pk = np.maximum.reduce([np.roll(pk, -k) for k in range(0, w, 12)]); need = np.minimum(1, ceil / np.maximum(pk, 1e-9))
@@ -263,13 +294,17 @@ def lufs(path):
     I = float(out.split('I:')[1].split('LUFS')[0]); P = float(out.split('Peak:')[1].split('dBFS')[0]); return I, P
 
 def main():
-    os.makedirs(OUT, exist_ok=True); os.makedirs(TMP, exist_ok=True); B, D, base, ep, bonk = build()
+    os.makedirs(OUT, exist_ok=True); os.makedirs(TMP, exist_ok=True); B, D, base, ep, bonk, score, mkey = build()
     for b in (base, ep, bonk): b.L = hp(b.L, 28); b.R = hp(b.R, 28)
-    # loudness: the three together (as with an episode) set to the level the old intro sound had, so his videos sit as before
-    TARGET = float(os.environ.get('INTRO_LUFS', '-20.3')); full = np.stack([base.L + ep.L + bonk.L, base.R + ep.R + bonk.R], 1); gain = 1.0
+    # loudness: the scene's own sounds (with an episode) are set to the level the old intro sound had, so his videos sit as before;
+    # the music that comes in for the title is then laid on at its own level (TITLE_DB), and the whole is measured again to be told
+    TARGET = float(os.environ.get('INTRO_LUFS', '-20.3')); full = np.stack([base.L + ep.L + bonk.L, base.R + ep.R + bonk.R], 1)[:int((B['end'] + 3.0) * SR)]; gain = 1.0
     for _ in range(4):
         L, R = limit(full[:, 0] * gain, full[:, 1] * gain); sf.write(TMP + '/full.wav', np.stack([L, R], 1), SR, subtype='PCM_24'); I, P = lufs(TMP + '/full.wav'); gain *= db(TARGET - I)
         if abs(TARGET - I) < 0.15: break
+    sc = score(TITLE_DB - 20 * math.log10(gain) + 19); sc.L = hp(sc.L, 28); sc.R = hp(sc.R, 28)
+    if os.environ.get('INTRO_DEBUG'): sf.write(TMP + '/score.wav', np.stack([sc.L, sc.R], 1) * gain, SR, subtype='PCM_24')   # the music on its own, as loud as it is in the mix
+    base.mix(sc); full = np.stack([base.L + ep.L + bonk.L, base.R + ep.R + bonk.R], 1)
     # the stems share the full mix's gain; the limiter's work is shared out by giving every stem the full mix's gain curve
     Lf, Rf = full[:, 0] * gain, full[:, 1] * gain; L2, R2 = limit(Lf, Rf); gl = np.where(np.abs(Lf) > 1e-6, L2 / np.where(np.abs(Lf) > 1e-6, Lf, 1), 1); gr = np.where(np.abs(Rf) > 1e-6, R2 / np.where(np.abs(Rf) > 1e-6, Rf, 1), 1)
     gc = sg.filtfilt(np.ones(48) / 48, [1], np.minimum(np.minimum(gl, gr), 1))
@@ -278,7 +313,8 @@ def main():
         if name != 'base': y = y[int(B['epFall'] * SR):int((B['epFall'] + EPLEN) * SR)]          # these two are a few seconds long: only that stretch is kept
         sf.write('%s/%s.wav' % (TMP, name), y, SR, subtype='PCM_24')
         subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', '%s/%s.wav' % (TMP, name), '-c:a', 'libopus', '-b:a', '128k' if name == 'base' else '64k', '-vbr', 'on', '%s/%s.ogg' % (OUT, name)], check=True)
-    json.dump({'len': round(D, 4), 'end': B['end'], 'epAt': B['epFall'], 'epLen': EPLEN, 'lufs': round(I, 2), 'peak': round(P, 2), 'beats': {k: v for k, v in B.items()}}, open(OUT + '/info.json', 'w'))
+    L, R = limit(full[:, 0] * gain, full[:, 1] * gain); sf.write(TMP + '/full.wav', np.stack([L, R], 1), SR, subtype='PCM_24'); I, P = lufs(TMP + '/full.wav')
+    json.dump({'music': mkey, 'len': round(D, 4), 'end': B['end'], 'epAt': B['epFall'], 'epLen': EPLEN, 'lufs': round(I, 2), 'peak': round(P, 2), 'beats': {k: v for k, v in B.items()}}, open(OUT + '/info.json', 'w'))
     print('length %.3f s, loudness %.1f LUFS, peak %.1f dBFS, %d recordings, sizes %s' % (D, I, P, len(used), ' '.join('%s %d KB' % (n, os.path.getsize('%s/%s.ogg' % (OUT, n)) // 1024) for n in ('base', 'ep', 'bonk'))))
     if '--collect' in sys.argv:
         for n in sorted(used):
