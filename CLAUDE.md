@@ -1218,6 +1218,14 @@ intro with each of four tracks, numbered: 1 Bouncer, 2 Vengeance Electro, 3 Asce
 choice was made by measurement, not by ear. If he names a number, see "The music"; if he wants it kept inside the
 pub and none under the title, a track without `'drop'` in `MUSIC` does that.
 
+**His fifth message** (two and a half hours later, no word on the dance tracks): "Try it with no music". So the
+intro now has **no music at all** (`INTRO_MUSIC` defaults to `none` in make.py): the pub is its crowd and laughs,
+nothing plays under the title, and every other sound is as it was. The dance track's file is out of the repo (it
+is in commit 65d1595 and in the OpenGameArt copy if he wants it back: `INTRO_MUSIC=bouncer` with `INTRO_SFX`, then
+`--collect`, `notice.py`, build). He was sent `Intro 5 no music.mp4`. Three kinds of music have now been turned
+down (a written tune, a pub tune, dance): do not put music back unless he asks for it, and then ask what he has
+in mind before picking.
+
 * **The rules kept.** The intro is exactly as long as it was (`B.end` 14.449 s plus the hold) and every beat in
   `IntroScenes.B` is where it was, so videos that carry it stay in step. Same settings, same panel. New beats only add:
   `B.sh` (the three heaves of the shove), `B.rat` (two thumps on the door before it bursts), `B.gl` (the three gulps),
@@ -1276,18 +1284,18 @@ pub and none under the title, a track without `'drop'` in `MUSIC` does that.
   and lays about 120 recordings on them (numpy, scipy, soundfile, ffmpeg with libopus), giving three stems in
   `dev/assets/intro-sound/` (`base.ogg` everything, `ep.ogg` the episode line thumping down, `bonk.ogg` the loose word;
   `info.json` the beats it was made for). `build.py` embeds them as `INTRO_SOUND` (`src/intro_sound.js`, generated,
-  about 0.6 MB in the app); `Intro.soundReady()` reads them once and `stemSound` adds them up for his volume and hold
+  about 0.4 MB in the app); `Intro.soundReady()` reads them once and `stemSound` adds them up for his volume and hold
   (it dies away over the last half second). If they cannot be read the old made up sound still plays. `soundKey` ends in
   2 now, so every video makes its intro sound again by itself.
   * **When a beat moves, run `python3 introsound/make.py` again and build**, or the sound is out of step.
     `--collect` (with `INTRO_SFX` pointing at fuller libraries) copies whatever it used into `introsound/src/`.
   * Every recording is CC0 or public domain, so nothing needs a credit in a video: `introsound/NOTICE.md` names who made
     each one (`notice.py` writes it from `used.txt`: Kenney, rubberduck's OpenGameArt packs, Ben Burnes, VCSL percussion,
-    a Red Eclipse city ambience, twelve CC0 Freesound clips from ESC-50 checked one by one against its licence list, and
-    the music from OpenGameArt).
+    a Red Eclipse city ambience and twelve CC0 Freesound clips from ESC-50 checked one by one against its licence list).
     Only GitHub and jsdelivr can be reached from this workspace, so that is where they came from; keep to CC0 if more
     are added (no CC BY: he would have to credit it under every video).
-  * **The music** is "Bouncer" by Of Far Different Nature (128 beats a minute; he posted it to OpenGameArt as CC0:
+  * **The music, when there is any** (there is none now, see his fifth message; this is how the dance track he
+    tried was used, and `INTRO_MUSIC=bouncer` brings it back): "Bouncer" by Of Far Different Nature (128 beats a minute; he posted it to OpenGameArt as CC0:
     opengameart.org/content/bouncer-0, the file's own name says so; `introsound/src/oga/`). `MUSIC` in make.py is
     (recording, a moment in it, how it is used). With `'drop'` the moment is the track's drop, found to the sample
     (`onset`) and laid on the splat (`B.splat`), and the track plays as it was made before it: for "Bouncer" that
@@ -1297,8 +1305,9 @@ pub and none under the title, a track without `'drop'` in `MUSIC` does that.
     the wall and opens up (a low pass whose corner climbs from 450 Hz to the top of hearing, narrow and to the
     pub's side at first, lifted 3 dB on the way, giving way up to 4 dB under the scene's own sounds), and from the
     splat it is clean, wide and at `TITLE_DB` (its average level in the finished mix, 19.5 dB under full scale)
-    under the title, to the end. The base stem is 25 s long so the music lasts through the longest hold (10 s), and
-    intro.js fades the last 0.8 s (it was half a second). `soundKey` ends in 3.
+    under the title, to the end. With music the base stem is 25 s long so it lasts through the longest hold (10 s)
+    and intro.js fades the last 0.8 s (`INTRO_SOUND.music` says which track the stems hold; with none the stem is
+    17.4 s and the fade half a second, as before). `soundKey` ends in 4.
   * **Where dance music that needs no credit can be had from here**: github.com/zuujis-cc0 (81 repositories,
     `opengameart-music` to `opengameart-music-81`: OpenGameArt's CC0 music, a folder an entry named as its page is,
     so opengameart.org/content/NAME is where to check the licence; file lists with a blobless clone, a file with
@@ -1318,14 +1327,13 @@ pub and none under the title, a track without `'drop'` in `MUSIC` does that.
     road (thuds, a scrape, grit); the slam; a slurp, a pop and a spring as he gets up; the cap, the bottle; the BMX
     (freewheel, a bell, his laugh going past with the pitch dropping, the puddle, drips after); three real gulps; his
     belly, two heaves, the spew; the splat; the cone whistling down onto a log drum and a conga.
-  * Loudness: the scene's own sounds are matched to the old sound (20.3 LUFS under full scale measured without the
-    title's music), so they sit in his videos as before; with the music under the title the whole measures 18.0
-    under, peaks 1.5 under. **It was mixed by measurement, not by ear** (no ears here: levels, spectrograms, the beats): when
+  * Loudness: matched to the old sound (20.3 LUFS under full scale, peaks 1.6 under), so it sits in his videos as
+    before (with music under the title that figure is taken without it, and the whole then measures 18.0 under). **It was mixed by measurement, not by ear** (no ears here: levels, spectrograms, the beats): when
     he says a sound is wrong, change that event in `make.py` (each is a line with its recording, time, level and place).
 * **Numbers** (here, software drawing): a frame at full HD averages 193 ms against 188 for the published intro (the
   squid's own drawing is nearly all of it; the same after the arms were joined again), the helpers draw it the same as
   the page (`intro_workers.py`: nothing, or a hundredth of a level at a blurred frame, a few thin lines at the edge
-  of a smear that were there before), the app is 6.04 MB against 5.40 (the sound is 0.6 MB of it).
+  of a smear that were there before), the app is 5.84 MB against 5.40 (the sound is 0.4 MB of it).
 * **Tests** (`dev/tests/`): `intro_trace.js` (node, no browser: jumps and key order; works on the published build too),
   `intro_render.py OUT` (frames or a contact sheet: `SHEET`, `AT`, `FROM`, `TO`, `EP`, `WAV=1` saves the sound),
   `intro_time.py [port] [fps]` (frame times at full HD, second by second), `intro_workers.py` (helpers against the

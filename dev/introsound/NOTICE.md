@@ -8,15 +8,6 @@ All were fetched in December 2026 from the public GitHub copies named below (mos
 https://github.com/Robj1925/free-sfx-library, which keeps each pack's own licence text beside it). The folder names
 under `src/` are the folders they came in.
 
-## The music: "Bouncer"
-
-* By: Of Far Different Nature (fardifferent.carrd.co), who posted it to OpenGameArt.org as CC0 (https://opengameart.org/content/bouncer-0; the file's own name and tag say "(CC0)")
-* Licence: CC0 1.0
-* From: https://github.com/zuujis-cc0/opengameart-music-63 (a copy of OpenGameArt's CC0 music, in the folder `bouncer-0`)
-* Files used (1):
-
-  `Of Far Different Nature - Bouncer (CC0).mp3`
-
 ## Kenney Impact Sounds and RPG Audio
 
 * By: Kenney (kenney.nl)

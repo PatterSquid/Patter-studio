@@ -108,7 +108,7 @@ def beats():
     return json.loads(subprocess.run(['node', '-e', js, os.path.join(DEV, 'src', 'intro_scenes.js')], capture_output=True, text=True, check=True).stdout)
 
 def build():
-    mkey = os.environ.get('INTRO_MUSIC', 'bouncer'); M = MUSIC[mkey if mkey in MUSIC else 'bouncer']; DROP = mkey != 'none' and len(M) > 2 and M[2] == 'drop'
+    mkey = os.environ.get('INTRO_MUSIC', 'none'); mkey = mkey if mkey in MUSIC else 'none'; M = MUSIC.get(mkey); DROP = bool(M) and len(M) > 2 and M[2] == 'drop'   # none (what he chose): no music at all, the pub is its crowd
     B = beats(); TAIL = 10.6 if DROP else 3.0; D = B['end'] + TAIL; N = int(D * SR); t = np.arange(N) / SR; T = B['splat']   # music under the title has to last through the longest hold
     scene, pubdry, amb, title, ep, bonk = Bus(N), Bus(N), Bus(N), Bus(N), Bus(N), Bus(N)
     sm = lambda v: np.clip(v, 0, 1) ** 2 * (3 - 2 * np.clip(v, 0, 1))
@@ -117,17 +117,18 @@ def build():
     c = hp(load('redeclipse-ambience/city_15.ogg'), 70); amb.add(level(cut(c, 8, 8 + D), -33), 0, 0, 0.42); amb.add(level(cut(c, 31, 31 + D), -33), 0, 0, 0.58)
 
     # ---------- the pub: its music is a real track (CC0), and the crowd; heard from the street ----------
-    mL, mR = stereo(M[0]); mono = (mL + mR) / 2; kick = lp(np.abs(lp(hp(mono, 40), 160)), 50); on = np.maximum(0, np.diff(kick, prepend=kick[0]))
-    def onset(at, half):    # where the beat nearest a moment really starts (the rise is followed back to its foot)
-        a0 = int((at - half) * SR); k = a0 + int(np.argmax(on[a0:a0 + int(2 * half * SR)])); pk = on[k]
-        while k > a0 and on[k - 1] > 0.15 * pk: k -= 1
-        return k / SR
-    if DROP: m0 = int((onset(M[1], 0.25) - T) * SR)             # the drop lands on the splat; before it the track plays as it was made
-    else: m0 = int((onset(M[1], 1.0) - B['open']) * SR)        # picked up in full swing, a beat landing as the door bursts
-    nm = N if DROP else int((T + 0.6) * SR); seg = lambda x: np.pad(x[max(0, m0):max(0, m0) + nm + min(0, m0)], (max(0, -m0), 0)); sL, sR = seg(mL), seg(mR); sL = np.pad(sL, (0, nm - len(sL))); sR = np.pad(sR, (0, nm - len(sR)))
-    ref = (sL + sR)[int(T * SR):int((T + 8) * SR)] / 2 if DROP else (sL + sR) / 2; g = (0 if mkey == 'none' else db(-19)) / rms(ref); sL = (sL * g).astype(np.float32); sR = (sR * g).astype(np.float32)   # INTRO_MUSIC=none: the crowd alone
-    inpub = (1 - sm((t[:nm] - B['slam']) / 1.0)) if DROP else 1.0   # with a drop to come the pub's own sound gives way, after the door slams, to the build
-    pubdry.L[:nm] += sL * inpub; pubdry.R[:nm] += sR * inpub
+    if M:
+        mL, mR = stereo(M[0]); mono = (mL + mR) / 2; kick = lp(np.abs(lp(hp(mono, 40), 160)), 50); on = np.maximum(0, np.diff(kick, prepend=kick[0]))
+        def onset(at, half):    # where the beat nearest a moment really starts (the rise is followed back to its foot)
+            a0 = int((at - half) * SR); k = a0 + int(np.argmax(on[a0:a0 + int(2 * half * SR)])); pk = on[k]
+            while k > a0 and on[k - 1] > 0.15 * pk: k -= 1
+            return k / SR
+        if DROP: m0 = int((onset(M[1], 0.25) - T) * SR)             # the drop lands on the splat; before it the track plays as it was made
+        else: m0 = int((onset(M[1], 1.0) - B['open']) * SR)        # picked up in full swing, a beat landing as the door bursts
+        nm = N if DROP else int((T + 0.6) * SR); seg = lambda x: np.pad(x[max(0, m0):max(0, m0) + nm + min(0, m0)], (max(0, -m0), 0)); sL, sR = seg(mL), seg(mR); sL = np.pad(sL, (0, nm - len(sL))); sR = np.pad(sR, (0, nm - len(sR)))
+        ref = (sL + sR)[int(T * SR):int((T + 8) * SR)] / 2 if DROP else (sL + sR) / 2; g = db(-19) / rms(ref); sL = (sL * g).astype(np.float32); sR = (sR * g).astype(np.float32)
+        inpub = (1 - sm((t[:nm] - B['slam']) / 1.0)) if DROP else 1.0   # with a drop to come the pub's own sound gives way, after the door slams, to the build
+        pubdry.L[:nm] += sL * inpub; pubdry.R[:nm] += sR * inpub
     r = np.random.default_rng(7)
     # the bar: a crowd cheering and clapping, and folk laughing
     cheer = [level(load(ES + 'clapping/5-221567-A-22.wav'), -24), level(load(ES + 'clapping/5-221568-A-22.wav'), -24)]
