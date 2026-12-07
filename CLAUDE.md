@@ -1185,14 +1185,14 @@ moment later (`Intro.ensureSound`, keyed on the settings).
 * Tests: `tests/intro_video.py` (no Intro tab, Add intro, the panel edits pub and episode, sound remade, undo, double
   click, export with picture and sound).
 
-### The intro pass (7 December 2026; branch `intro-pass`, NOT yet published: he has the before and after)
+### The intro pass (7 December 2026, published as 2026.12.07.1; branch `intro-pass`)
 
 He asked (7 December): "Can you do a full, comprehensive and top class improvement of my intro animation? The particular
 issues are around the sounds, which are very artificial and poor. Use real sounds where you need to, you have creative
 control. Also, the animation generally needs smoothed and improved, so a clear and comprehensive update to the quality of
 this needs done. Do this now". Read as: the same cut scene and the same gags (he approved those), every sound made from
 real recordings, and the motion made smooth and given weight. He was sent `Intro before and after.mp4` (the published
-intro with its sound, then the new one). Publish only when he says so; if he names a sound or a move, change that one.
+intro with its sound, then the new one). If he names a sound or a move, change that one.
 
 **His answer the same day**: "Its good but the music is terrible. Also the squids arms are disconnected from the body. I
 would like them to appear connected. Music needs sorted first of all". The music was a tune written here and played on
@@ -1240,6 +1240,11 @@ laugh (the wild wheezing fit) is back, lowered (below, "The two voices"). He was
 `Laugh options.mp4` (the bike going past four times: as it was before, then 1 a bit lower, 2 the one in Intro 7,
 3 lowest). If he names a number: 1 is `INTRO_NED=-5`, 2 is -8 (the default), 3 is -11; set the default in make.py,
 run it with `--collect`, build. If he says higher or deeper without a number, move `NED` two or three semitones.
+
+**He said "Publish"** ten minutes later, without naming a number, so it went out with laugh 2 (the one in
+`Intro 7.mp4`) as **2026.12.07.1**: no music, the angry man's shouts, the lowered laugh, the smoothed motion and the
+joined arms. He has not yet said what he thinks of it in use, and every sound was set by measurement, not by ear: if
+he comes back on one sound or one move, change that one and keep the rest.
 
 * **The rules kept.** The intro is exactly as long as it was (`B.end` 14.449 s plus the hold) and every beat in
   `IntroScenes.B` is where it was, so videos that carry it stay in step. Same settings, same panel. New beats only add:
