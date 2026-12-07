@@ -156,8 +156,14 @@ def build():
     scene.add(fade(speed(head(load(SP + 'slime_09.ogg')), 1.6), 0.005, 0.1), B['open'] + 0.03, -10, 0.36); scene.add(pitch(head(load(C1 + 'plop_01.ogg')), -2), B['open'] + 0.115, -6, 0.38)
     # ---------- the shove: three heaves from the bouncer, the squid scrabbling at the pavement ----------
     wet = [head(load(C2 + 'sfx100v2_footstep_wet_0%d.ogg' % i)) for i in (1, 2, 3)]; cloth = [head(load(KR + 'cloth%d.ogg' % i)) for i in (1, 2, 3)]
+    # the man throwing him out is angry and can be heard: a real man's shouts (a voice actor's attack cries), one a heave, each with
+    # its loudest moment on the heave, in the doorway (so a little of the bar's own room on them); a bigger one comes with the boot
+    AV = 'oga/voice-clip-pack-male-adventurer-rpg/'; shout = lambda nm: fade(head(load(AV + nm + '.wav')), 0.002, 0.04)
+    def angry(nm, at, peak, gain):
+        x = shout(nm); t0 = max(B['open'] + 0.01, at - peak); scene.add(x, t0, gain, 0.3); pubdry.add(x, t0, gain - 5, 0.4)
+    for i, ts in enumerate(B['sh']): angry(('attack5', 'attack1', 'attack8')[i], ts + 0.03, (0.18, 0.08, 0.16)[i], (-6, -5.5, -5)[i])
+    angry('attackbig1', B['kick'], 0.55, -3.5)
     for i, ts in enumerate(B['sh']):
-        scene.add(pitch(head(load(CR2 + 'grunt_0%d.ogg' % (6, 9, 6)[i])), (0, 1, 3)[i]), ts - 0.05, -15, 0.3)          # his effort, half inside the door
         scene.add(K('impactSoft_medium', i), ts, -9, 0.36); scene.add(cloth[i], ts - 0.02, -13, 0.36)
         for q in range(4): scene.add(pitch(wet[(i + q) % 3], r.uniform(-3, 4)), ts + 0.04 + q * 0.055 + r.uniform(0, 0.02), -13 - q * 1.5, 0.38 + 0.01 * q)
         scene.add(pitch(head(load(SP + 'slime_%02d.ogg' % (2, 13, 16)[i])), 3), ts + 0.02, -15, 0.4)
@@ -205,7 +211,12 @@ def build():
     hiss = lp(load(C2 + 'sfx100v2_air_01.ogg')[::-1].copy(), 6000); scene.moving(hiss, tp - len(hiss) / SR + 0.05, np.linspace(0, 1, len(hiss)) ** 3 * db(-11), np.linspace(0.62, 0.9, len(hiss)))
     bell = pitch(head(load(KI + 'impactBell_heavy_003.ogg')), 14)
     for i, tb in enumerate((B['ned'] + 0.22, B['ned'] + 0.39)): scene.add(fade(bell, 0.001, 0.25), tb, -19 + i, 0.64)
-    lg = pitch(fade(level(load(ES + 'laughing/5-263775-B-26.wav'), -20), 0.05, 0.5), 2); scene.moving(np.concatenate([np.zeros(int(0.45 * SR), np.float32), lg]), B['ned'], g * db(-1.5), pn, rate)
+    # his laugh: a young man's quick "ha ha ha ha" (it was another man's laugh pitched up, and shrieked): once as he bears down, once
+    # as he soaks him and once riding off, each a little different, with no more fall in pitch going past than a bike gives
+    ha = fade(head(load('oga/sound-effects-pack/laugh1.wav')), 0.002, 0.06); lg = np.zeros(n1, np.float32)
+    for (at, st, cutto, lv) in ((B['splash'] - 0.78, 0, None, -9), (B['splash'] + 0.2, -1, None, -1.5), (B['splash'] + 1.05, 1, 0.5, -8.5)):     # a voice carries: it does not fall away with distance as fast as his wheels do
+        y = pitch(ha, st) if st else ha; y = fade(y[:int(cutto * SR)], 0.002, 0.08) if cutto else y; i = int((at - B['ned']) * SR); m = min(len(y), n1 - i); lg[i:i + m] += y[:m] * db(lv)
+    scene.moving(lg, B['ned'], np.ones(n1, np.float32), pn, 1.02 - 0.05 * sm((tt - tp + 0.08) / 0.16))
     scene.moving(pitch(sw[2], -6), tp - 0.22, db(-6) * np.ones(len(sw[2]) * 2), np.linspace(0.7, 1.0, len(sw[2]) * 2))        # past the camera
     Sp = B['splash']; pp = 0.6
     for (f, d0, g0) in [('splash_05', 0, -3), ('splash_07', 0.01, -5), ('splash_11', 0.03, -7), ('splash_03', 0, -6), ('splash_14', 0.16, -10), ('splash_15', 0.24, -12), ('splash_13', 0.1, -9)]:

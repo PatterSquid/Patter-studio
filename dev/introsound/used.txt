@@ -6,7 +6,6 @@ esc50/footsteps/3-94344-A-25.wav
 esc50/laughing/1-33658-A-26.wav
 esc50/laughing/3-118487-A-26.wav
 esc50/laughing/3-119459-A-26.wav
-esc50/laughing/5-263775-B-26.wav
 esc50/water_drops/3-156907-A-15.wav
 esc50/water_drops/3-164594-A-15.wav
 esc50/water_drops/4-188293-A-15.wav
@@ -63,8 +62,6 @@ lavender-cc0-sounds/80-CC0-creature-SFX/burp_02.ogg
 lavender-cc0-sounds/80-CC0-creature-SFX/cough_03.ogg
 lavender-cc0-sounds/80-CC0-creature-SFX/spit_02.ogg
 lavender-cc0-sounds/80-CC0-creature-sfx-2/breath_02.ogg
-lavender-cc0-sounds/80-CC0-creature-sfx-2/grunt_06.ogg
-lavender-cc0-sounds/80-CC0-creature-sfx-2/grunt_09.ogg
 lavender-cc0-sounds/BB_Retail Therapy Sample Pack/Beefy Thud 1.wav
 lavender-cc0-sounds/BB_Retail Therapy Sample Pack/Beefy Thud 2.wav
 lavender-cc0-sounds/Micro Pack - Organic Wooshes/Gentle Swish.wav
@@ -108,6 +105,11 @@ lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth2.ogg
 lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth3.ogg
 lavender-cc0-sounds/kenney_rpgaudio/Audio/doorOpen_1.ogg
 lavender-cc0-sounds/kenney_rpgaudio/Audio/handleSmallLeather.ogg
+oga/sound-effects-pack/laugh1.wav
+oga/voice-clip-pack-male-adventurer-rpg/attack1.wav
+oga/voice-clip-pack-male-adventurer-rpg/attack5.wav
+oga/voice-clip-pack-male-adventurer-rpg/attack8.wav
+oga/voice-clip-pack-male-adventurer-rpg/attackbig1.wav
 redeclipse-ambience/city_15.ogg
 stargate-sample-pack/sgossner/VCSL/Membranophones/Bass Drum 1/BDrumNew_hit_v2_rr1_Sum.wav
 stargate-sample-pack/sgossner/VCSL/Membranophones/Conga/Conga_HitN_v3_rr1_Sum.wav
