@@ -446,5 +446,5 @@ const IntroScenes = (() => {
     if (t < 0.25) { g.save(); ST(g, 1, 0, 0, 1, 0, 0); g.fillStyle = `rgba(0,0,0,${1 - t / 0.25})`; g.fillRect(0, 0, W, H); g.restore(); }
     return true; }
   let CAP0 = null;
-  return { ready, swally, B, PW, PH, TITLE, useLabel, _where: where, _pose: pose };
+  return { ready, swally, B, PW, PH, TITLE, useLabel, _where: where, _pose: pose, _comic: squidComic };
 })();

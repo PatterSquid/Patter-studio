@@ -1200,6 +1200,15 @@ sampled piano and drums: **do not write music for him again; use real recorded t
 and the piano chord under the title is gone. He was sent `Intro before and after 2.mp4` and `Pub music options.mp4`
 (the first five seconds with each of four tracks and with none, numbered): he picks by ear.
 
+**His third message** (an hour later): "Looks really good, but the connections where the arms meet thr body is really bad a
+weird. Needs to be made more natural". He said nothing about the music, so "Bar Brawl" stays unless he names another.
+The arms had been joined with an oval shoulder behind his body and an arm that faded in over it: it read as a ball
+stuck on his side with a line down it. The joins were made again (below, "His arms grow out of him"). He was sent
+`Arms before and now.jpg` (six moments close on him, the version he had seen above, the new one below),
+`Arms before and now.mp4` (the two side by side, close, while he stands in the road, then at half speed) and
+`Intro 3.mp4` (the whole intro with its sound). If he comes back on the arms again, look first with
+`tests/squid_arms.py` at the pose he means, and change the join, not the arms' look or where the hands go.
+
 * **The rules kept.** The intro is exactly as long as it was (`B.end` 14.449 s plus the hold) and every beat in
   `IntroScenes.B` is where it was, so videos that carry it stay in step. Same settings, same panel. New beats only add:
   `B.sh` (the three heaves of the shove), `B.rat` (two thumps on the door before it bursts), `B.gl` (the three gulps),
@@ -1226,13 +1235,31 @@ and the piano chord under the title is gone. He was sent `Intro before and after
   * His face: nothing switches in one frame (`pose`: the lids, the swallow, the heaves and the spew are blends), he
     blinks coming round, breathes while he stands, swallows three times (`B.gl`), and the spew winds down, lets go over
     two frames and rings.
-  * **His arms are part of him** (`drawArm` in squid.js). The two outer tentacles are cut off his picture and drawn as
-    bendy arms; they began as blunt ends beside a square notch in his side, each with its own ink line, so they floated
-    (in the published intro too). Now the cut takes the whole root (from y 203), and each arm is drawn twice: behind the
-    body, the whole arm and a shoulder (`SHO`, an ellipse over the cut) in the body's own colour read from the picture
-    beside it (`SKIN`), lit and wet as the body's shader does it; and in front, fading in from nothing at its root, with
-    its ink line only once it is clear of the shoulder. Do not put a flat patch on the body in front (it showed as an
-    oval, worse when he is wet).
+  * **His arms grow out of him** (squid.js: `ready`, `joinOf`, `backPoly`, `drawArm`). The two outer tentacles are
+    taken off his picture and drawn as bendy arms (`armPts`: unchanged, so the hands, the bottle, the cap and the finger
+    are where they were). What makes the join look grown and not stuck on, all of it needed:
+    * The cut is a smooth line from his neck to the next tentacle (`cutX`, mirrored for his right), so what is left is
+      a clean side; the dark crease that lay under each tentacle's root is painted out with the skin beside it.
+    * **Curves between arm and body** (`joinOf`): where a side of the arm comes out through his flank (`EDGE`, his
+      outline as a line of points down each side, bent with him by `deform`), the corner is rounded with a curve from
+      a point back along his flank to a point on along the arm. An open corner gets a wide curve (`JR0` 22 px), a tight
+      one (an arm lifted against his neck) hardly any, a side that leaves him far from the shoulder (past `JMAX`
+      points) none. The directions are taken across a stretch of each line (`dirAt`), not from one segment: from one
+      segment the curve jumped 2 to 5 px as the arm swung (`tests/squid_join.js` found 30 such pops, now none).
+    * Behind his body the arm with its curves is one outline (`backPoly`) filled with **the colours of his own side**
+      (`ROOTC`: read just inside the cut from top to bottom, laid as a gradient down the cut, so the colour carries
+      straight out from his body into the arm's root and there is no line at the cut). In front the arm is drawn
+      again, coming in from nothing over its first 37 px, and its ink lines start as a hair and reach their weight by
+      the forearm. No shoulder patch, no ball: both were tried and read as stuck on.
+    * **The lit edge** his body has (the shader's rim: the picture less itself moved 6 px along the light) is put on
+      the arms the same way (`rim`: each side of the outline that faces the light, swept 6 px into the shape), found
+      on the whole outline so it runs from his neck along the joining curve and down the arm, and in front only
+      outside him. The shader takes its own from his whole outline (`uTexA`, the picture before the cut): a side that
+      had a tentacle against it is not an edge, and it was lighting the cut itself as a white stripe.
+    * Which half of an arm is in shade goes by the light (it was always the same half, so his right arm held out was
+      lit from below, against the rim); as an arm swings round one fades to the other, and the suckers are on the
+      shaded side. Arms hanging down look as they did.
+    * Looked at with `tests/squid_arms.py` (him alone, big, at any moments: `AT`, `K`, `BOX`, `POSE`).
   * The title: the ink stays alive (`inkSplat`: a pool of cold light, highlights that creep, seven slow runs with a bead:
     they are ink, not rain), the card pushes in slowly for as long as it is held, the logo lands with a ring in the ink,
     a light crosses the logo once after the cone.
@@ -1267,12 +1294,16 @@ and the piano chord under the title is gone. He was sent `Intro before and after
     videos as before. **It was mixed by measurement, not by ear** (no ears here: levels, spectrograms, the beats): when
     he says a sound is wrong, change that event in `make.py` (each is a line with its recording, time, level and place).
 * **Numbers** (here, software drawing): a frame at full HD averages 193 ms against 188 for the published intro (the
-  squid's own drawing is nearly all of it), the helpers draw it the same as the page to the pixel (`intro_workers.py`),
-  the app is 5.83 MB against 5.40.
+  squid's own drawing is nearly all of it; the same after the arms were joined again), the helpers draw it the same as
+  the page (`intro_workers.py`: nothing, or a hundredth of a level at a blurred frame, a few thin lines at the edge
+  of a smear that were there before), the app is 5.85 MB against 5.40.
 * **Tests** (`dev/tests/`): `intro_trace.js` (node, no browser: jumps and key order; works on the published build too),
   `intro_render.py OUT` (frames or a contact sheet: `SHEET`, `AT`, `FROM`, `TO`, `EP`, `WAV=1` saves the sound),
   `intro_time.py [port] [fps]` (frame times at full HD, second by second), `intro_workers.py` (helpers against the
   page), `intro_before_after.py OUT.mp4` (the clip he was sent: old build on 8766, new on 8765), `intro_video.py`.
+  For the squid himself: `squid_arms.py OUT.jpg` (him alone and big at chosen moments), `squid_join.js` (runjs: the
+  joins followed 240 times a second for pops), `intro_side.py OUT.mp4 [old port] [new port]` (two builds side by side,
+  close on him; the version to compare with is a worktree of that commit, built, with `tmp_fonts` linked in).
 * **Not done** (say so if he asks): a voice for the squid (yelps, groans: the few recordings to hand could not be judged
   without ears), more acting between the beats, the old styles (untouched).
 
