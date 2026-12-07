@@ -50,6 +50,12 @@ def speed(x, k):            # faster and higher (k > 1) or slower and lower, as 
     if k > 1.15: x = lp(x, min(22000, 21000 / k), 4)
     n = int(len(x) / k); return np.interp(np.arange(n) * k, np.arange(len(x)), x).astype(np.float32)
 pitch = lambda x, semi: speed(x, 2 ** (semi / 12))
+def deeper(x, semi, tempo=1.0):   # a voice lowered (or raised) with its rhythm kept, or quickened: the tone goes down as on a slowed tape, the timing does not (Rubber Band, through ffmpeg)
+    os.makedirs(TMP, exist_ok=True); a = os.path.join(TMP, '_rb_in.wav'); b = os.path.join(TMP, '_rb_out.wav'); sf.write(a, x, SR, subtype='FLOAT')
+    if os.path.exists(b): os.remove(b)
+    subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', a, '-af', 'rubberband=tempo=%.5f:pitch=%.5f:formant=shifted:pitchq=quality' % (tempo, 2 ** (semi / 12)), '-ar', str(SR), '-ac', '1', '-c:a', 'pcm_f32le', b], capture_output=True)
+    if not os.path.exists(b): print('!! this ffmpeg has no rubberband filter: the voice is lowered the tape way, so it is slower too (the mix will not be what was published)'); return speed(x, 2 ** (semi / 12))
+    return sf.read(b, dtype='float32')[0].astype(np.float32)
 def shelf(x, fc, d): return (x + (db(d) - 1) * hp(x, fc, 1)).astype(np.float32)   # the top lifted (or cut) from fc up
 def stereo(name):           # a track read in stereo, at 48 kHz, as it is
     for r0 in ROOTS:
@@ -211,12 +217,13 @@ def build():
     hiss = lp(load(C2 + 'sfx100v2_air_01.ogg')[::-1].copy(), 6000); scene.moving(hiss, tp - len(hiss) / SR + 0.05, np.linspace(0, 1, len(hiss)) ** 3 * db(-11), np.linspace(0.62, 0.9, len(hiss)))
     bell = pitch(head(load(KI + 'impactBell_heavy_003.ogg')), 14)
     for i, tb in enumerate((B['ned'] + 0.22, B['ned'] + 0.39)): scene.add(fade(bell, 0.001, 0.25), tb, -19 + i, 0.64)
-    # his laugh: a young man's quick "ha ha ha ha" (it was another man's laugh pitched up, and shrieked): once as he bears down, once
-    # as he soaks him and once riding off, each a little different, with no more fall in pitch going past than a bike gives
-    ha = fade(head(load('oga/sound-effects-pack/laugh1.wav')), 0.002, 0.06); lg = np.zeros(n1, np.float32)
-    for (at, st, cutto, lv) in ((B['splash'] - 0.78, 0, None, -9), (B['splash'] + 0.2, -1, None, -1.5), (B['splash'] + 1.05, 1, 0.5, -8.5)):     # a voice carries: it does not fall away with distance as fast as his wheels do
-        y = pitch(ha, st) if st else ha; y = fade(y[:int(cutto * SR)], 0.002, 0.08) if cutto else y; i = int((at - B['ned']) * SR); m = min(len(y), n1 - i); lg[i:i + m] += y[:m] * db(lv)
-    scene.moving(lg, B['ned'], np.ones(n1, np.float32), pn, 1.02 - 0.05 * sm((tt - tp + 0.08) / 0.16))
+    # his laugh: the wild wheezing laughing fit he had first, which he liked better than a tidy "ha ha ha ha" but called a banshee. As
+    # recorded it squeals at 850 to 1000 Hz, and it was played two semitones higher still with a big fall in pitch going past. Now it
+    # is NED semitones under the recording (ten under what it was) at the same quick rhythm it had, the top softened, and falls no
+    # more in passing than a bike makes it. NED is the dial: nearer 0 is shriller, further down is a bigger, deeper man
+    NED = float(os.environ.get('INTRO_NED', '-8')); raw = fade(level(load(ES + 'laughing/5-263775-B-26.wav'), -20), 0.05, 0.5)
+    lg = level(shelf(deeper(raw, NED, 2 ** (2 / 12)), 1500, -2.5), -20)
+    scene.moving(np.concatenate([np.zeros(int(0.45 * SR), np.float32), lg]), B['ned'], g * db(0.5), pn, 1.02 - 0.045 * sm((tt - tp + 0.12) / 0.24))
     scene.moving(pitch(sw[2], -6), tp - 0.22, db(-6) * np.ones(len(sw[2]) * 2), np.linspace(0.7, 1.0, len(sw[2]) * 2))        # past the camera
     Sp = B['splash']; pp = 0.6
     for (f, d0, g0) in [('splash_05', 0, -3), ('splash_07', 0.01, -5), ('splash_11', 0.03, -7), ('splash_03', 0, -6), ('splash_14', 0.16, -10), ('splash_15', 0.24, -12), ('splash_13', 0.1, -9)]:

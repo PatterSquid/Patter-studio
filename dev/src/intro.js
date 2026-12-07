@@ -960,7 +960,7 @@ void main(){
     for (let i = 0; i < n; i++) { dv.setInt16(44 + i * 4, Math.round(cl(L[i], -1, 1) * 32767), true); dv.setInt16(46 + i * 4, Math.round(cl(R[i], -1, 1) * 32767), true); }
     return new Blob([buf], { type: 'audio/wav' }); }
   // What the sound depends on, so a clip in a video can find (or make) the right one
-  const soundKey = cfg => JSON.stringify([styleOf(cfg), nameOf(cfg).length, styleOf(cfg) === 'neon' ? neonKey(cfg) : 0, !!lineOf(cfg), !!epOf(cfg), +(+cfg.hold || 0).toFixed(2), cfg.sound && cfg.sound.on === false ? 0 : 1, +(cfg.sound && cfg.sound.vol != null ? +cfg.sound.vol : 0.9).toFixed(2), epOf(cfg).trim().split(/\s+/).length > 1 ? 2 : 1, 5]);
+  const soundKey = cfg => JSON.stringify([styleOf(cfg), nameOf(cfg).length, styleOf(cfg) === 'neon' ? neonKey(cfg) : 0, !!lineOf(cfg), !!epOf(cfg), +(+cfg.hold || 0).toFixed(2), cfg.sound && cfg.sound.on === false ? 0 : 1, +(cfg.sound && cfg.sound.vol != null ? +cfg.sound.vol : 0.9).toFixed(2), epOf(cfg).trim().split(/\s+/).length > 1 ? 2 : 1, 6]);
   const soundId = cfg => 'builtin-introtab-' + hash(soundKey(cfg)).toString(36);
   const making = {};
   function ensureSound(cfg) { if (typeof CutMedia === 'undefined') return Promise.resolve(null); const id = soundId(cfg); if (CutMedia.info(id)) return Promise.resolve(id);

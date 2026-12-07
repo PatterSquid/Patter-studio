@@ -17,15 +17,6 @@ under `src/` are the folders they came in.
 
   `attack1.wav`, `attack5.wav`, `attack8.wav`, `attackbig1.wav`
 
-## The laugh of the ned on the bike: "Sound Effects Pack" (its Human folder)
-
-* By: OwlishMedia, posted to OpenGameArt.org as CC0 (https://opengameart.org/content/sound-effects-pack)
-* Licence: CC0 1.0
-* From: https://github.com/zuujis-cc0/opengameart-sound-effect-10 (a copy of OpenGameArt's CC0 sound effects)
-* Files used (1):
-
-  `laugh1.wav`
-
 ## Kenney Impact Sounds and RPG Audio
 
 * By: Kenney (kenney.nl)
@@ -112,7 +103,7 @@ under `src/` are the folders they came in.
 * By: the recordists named below
 * Licence: CC0 1.0
 * From: https://github.com/karolpiczak/ESC-50
-* Files used (11):
+* Files used (12):
 
   * `esc50/clapping/5-221567-A-22.wav`: from "cheering and clapping crowd 2" by AlaskaRobotics, http://www.freesound.org/people/AlaskaRobotics/sounds/221567/
   * `esc50/clapping/5-221568-A-22.wav`: from "cheering and clapping crowd 1" by AlaskaRobotics, http://www.freesound.org/people/AlaskaRobotics/sounds/221568/
@@ -122,6 +113,7 @@ under `src/` are the folders they came in.
   * `esc50/laughing/1-33658-A-26.wav`: from "laughter.wav" by sagetyrtle, http://www.freesound.org/people/sagetyrtle/sounds/33658/
   * `esc50/laughing/3-118487-A-26.wav`: from "FemaleLaughing.wav" by morningfrost, http://www.freesound.org/people/morningfrost/sounds/118487/
   * `esc50/laughing/3-119459-A-26.wav`: from "Male Laughter.wav" by Eneasz, http://www.freesound.org/people/Eneasz/sounds/119459/
+  * `esc50/laughing/5-263775-B-26.wav`: from "Laughing Man" by scottemoil, http://www.freesound.org/people/scottemoil/sounds/263775/
   * `esc50/water_drops/3-156907-A-15.wav`: from "Water drop" by Elfman-Rox, http://www.freesound.org/people/Elfman-Rox/sounds/156907/
   * `esc50/water_drops/3-164594-A-15.wav`: from "Water splash 1.wav" by Adam_N, http://www.freesound.org/people/Adam_N/sounds/164594/
   * `esc50/water_drops/4-188293-A-15.wav`: from "Water Drop" by willstepp, http://www.freesound.org/people/willstepp/sounds/188293/

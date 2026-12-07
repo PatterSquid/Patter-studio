@@ -1234,6 +1234,13 @@ few angry shouts and a ned's laugh (the Audio tab records a WAV) and attaches th
 under a folder of their own, use them in place of these two and say so in `notice.py` (his own recordings need no
 licence line, only "his own voice").
 
+**His seventh message** (half an hour later; nothing about the angry man, so the shouts stay): "The laugh is even worse
+now, make it more similar to the one before just not as screeching". So the tidy "ha ha ha ha" is out and the first
+laugh (the wild wheezing fit) is back, lowered (below, "The two voices"). He was sent `Intro 7.mp4` and
+`Laugh options.mp4` (the bike going past four times: as it was before, then 1 a bit lower, 2 the one in Intro 7,
+3 lowest). If he names a number: 1 is `INTRO_NED=-5`, 2 is -8 (the default), 3 is -11; set the default in make.py,
+run it with `--collect`, build. If he says higher or deeper without a number, move `NED` two or three semitones.
+
 * **The rules kept.** The intro is exactly as long as it was (`B.end` 14.449 s plus the hold) and every beat in
   `IntroScenes.B` is where it was, so videos that carry it stay in step. Same settings, same panel. New beats only add:
   `B.sh` (the three heaves of the shove), `B.rat` (two thumps on the door before it bursts), `B.gl` (the three gulps),
@@ -1333,11 +1340,18 @@ licence line, only "his own voice").
   * **The two voices** (make.py, the shove and the ned). The man throwing him out was three low creature grunts,
     barely heard: he is now a real man shouting (`angry`: four attack cries from "Voice Clip Pack - Male Adventurer
     RPG" by wolfwoot, Brandon Song, CC0, a deep voiced actor; one a heave with its loudest moment on the heave, a
-    bigger one rising into the boot; in the doorway, with a little of the bar's room). The ned's laugh was a man's
-    laugh pitched up two semitones with a big fall in pitch going past (the "banshee"): it is now a young man's
-    quick "ha ha ha ha" as recorded (`laugh1.wav`, OwlishMedia's Sound Effects Pack, CC0), three times, each a
-    little different: quietly as he bears down, loud just after the splash, and riding off, with no more fall in
-    pitch than a bike gives and no falling away with distance (a voice carries). Picked by measurement:
+    bigger one rising into the boot; in the doorway, with a little of the bar's room). **The ned's laugh is the first recording
+    again** ("Laughing Man", Freesound by way of ESC-50, CC0: a wild wheezing laughing fit). It is a squeal as
+    recorded (its notes are 850 to 1000 Hz with next to nothing under 600) and it had been played two semitones
+    higher still with a big fall in pitch going past: over 1100 Hz, the "banshee". A tidy young man's "ha ha ha ha"
+    put in its place (OwlishMedia, CC0, since taken out) he called "even worse": **he wants the wild fit, lower,
+    not a neat laugh.** It is now `NED` (-8) semitones under the recording, ten under what he first heard, at the
+    same quick rhythm it had (`deeper`: Rubber Band through ffmpeg, the tone lowered as on a slowed tape with the
+    timing kept; it falls back to the tape way and says so if this ffmpeg has no `rubberband` filter), the top
+    softened 2.5 dB from 1.5 kHz, and with no more fall in pitch than a bike gives. At its loudest, just after the
+    splash, its notes are about 610 to 650 Hz (they were 1030 to 1170) and it is as loud as it was. `INTRO_NED`
+    tries another depth. Do not judge a laugh's pitch with a plain autocorrelation: it read this squeal an octave
+    low (`voice_scan.py` did); read it off the spacing of the harmonics. Picked by measurement:
     `introsound/voice_scan.py` (length, pitch, bursts a second), `laugh_shape.py` (a laugh burst by burst),
     `formants.py` (a rough guide to the speaker's size). **CC0 voices that can be had from here**: the copy of
     OpenGameArt's CC0 sound effects (github.com/zuujis-cc0, `opengameart-sound-effect` to `-12`, a folder an entry;

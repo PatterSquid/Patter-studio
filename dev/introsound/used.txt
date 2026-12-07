@@ -6,6 +6,7 @@ esc50/footsteps/3-94344-A-25.wav
 esc50/laughing/1-33658-A-26.wav
 esc50/laughing/3-118487-A-26.wav
 esc50/laughing/3-119459-A-26.wav
+esc50/laughing/5-263775-B-26.wav
 esc50/water_drops/3-156907-A-15.wav
 esc50/water_drops/3-164594-A-15.wav
 esc50/water_drops/4-188293-A-15.wav
@@ -105,7 +106,6 @@ lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth2.ogg
 lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth3.ogg
 lavender-cc0-sounds/kenney_rpgaudio/Audio/doorOpen_1.ogg
 lavender-cc0-sounds/kenney_rpgaudio/Audio/handleSmallLeather.ogg
-oga/sound-effects-pack/laugh1.wav
 oga/voice-clip-pack-male-adventurer-rpg/attack1.wav
 oga/voice-clip-pack-male-adventurer-rpg/attack5.wav
 oga/voice-clip-pack-male-adventurer-rpg/attack8.wav
