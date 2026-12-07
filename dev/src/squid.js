@@ -9,13 +9,14 @@
    point(name, x, y, h, pose): where a part of him is on screen (head top, eyes, arm tips) after the bending. */
 const Squid = (() => {
   const IW = 302, IH = 401, FX = 151, FY = 396, BOX = [-240, -200, 542, 620], EYES = [[105, 135, 23], [193, 135, 23]];
-  let gl = null, cv = null, P = null, tex = null, nIdx = 0, img = null, readyP = null, failed = false;
+  let gl = null, cv = null, P = null, tex = null, nIdx = 0, img = null, readyP = null, failed = false, SKIN = { L: [245, 236, 227], R: [231, 223, 212] };
   function ready() { return readyP || (readyP = (async () => { if (typeof STUDIO_SQUID === 'undefined') return null; const raw = await createImageBitmap(await (await fetch(STUDIO_SQUID)).blob());
     // the outer right tentacle is taken off the picture and drawn as a bendy arm in the same style, so he can hold things
     const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(IW, IH) : Object.assign(document.createElement('canvas'), { width: IW, height: IH }), x = c.getContext('2d'); x.drawImage(raw, 0, 0);
-    const im = x.getImageData(0, 0, IW, IH), d = im.data; for (let yy = 215; yy < 300; yy++) for (let xx = 212; xx < IW; xx++) if (yy < 250 + (xx - 212) * 0.55) d[(yy * IW + xx) * 4 + 3] = 0;
+    const im = x.getImageData(0, 0, IW, IH), d = im.data; const skin = (x0, y0) => { let r = 0, gg = 0, b = 0, k = 0; for (let yy = y0 - 4; yy <= y0 + 4; yy++) for (let xx = x0 - 4; xx <= x0 + 4; xx++) { const o = (yy * IW + xx) * 4; if (d[o + 3] > 250) { r += d[o]; gg += d[o + 1]; b += d[o + 2]; k++; } } return k ? [r / k, gg / k, b / k] : [236, 229, 218]; }; SKIN = { L: skin(95, 226), R: skin(207, 226) };
+    for (let yy = 203; yy < 300; yy++) for (let xx = 212; xx < IW; xx++) if (yy < 250 + (xx - 212) * 0.55) d[(yy * IW + xx) * 4 + 3] = 0;
     // and the outer left one, so he has two arms (one for the bottle, one for rude gestures)
-    for (let yy = 215; yy < 322; yy++) for (let xx = 0; xx <= 90; xx++) if (yy < 250 + (90 - xx) * 0.55 || (xx < 36 && yy < 322)) d[(yy * IW + xx) * 4 + 3] = 0; x.putImageData(im, 0, 0);
+    for (let yy = 203; yy < 322; yy++) for (let xx = 0; xx <= 90; xx++) if (yy < 250 + (90 - xx) * 0.55 || (xx < 36 && yy < 322)) d[(yy * IW + xx) * 4 + 3] = 0; x.putImageData(im, 0, 0);
     img = c; return img; })().catch(() => null)); }
   const VS = `#version 300 es
 in vec2 aP; out vec2 vUv; out vec2 vP;
@@ -67,17 +68,27 @@ void main(){ vec4 c = texture(uTex, vUv); if (c.a < .004) discard;
     rot(151, 215, q.lean * ss(225, 130, oy)); x = 151 + (x - 151) / Math.sqrt(q.sq); y = 396 + (y - 396) * q.sq; return [x, y]; }
   // The bendy arm: from its root on the body, a tapered curve set by an angle, a length and a curl
   // side 1 is his right (the picture's right), side -1 his left, mirrored: armA, armCurl, armLen or armLA, armLCurl, armLLen
-  const ARM0 = [214, 241], ARM0L = [88, 241];
+  const ARM0 = [201, 229], ARM0L = [101, 229], SHO = [212, 227], SHOL = [90, 227], SHX = 15, SHY = 26;   // each arm's root is in the middle of where its tentacle was cut away, under a shoulder that covers the cut
   function armPts(q, side = 1) { const L0 = side > 0 ? ARM0 : ARM0L, r = deform(L0[0], L0[1], q), n = 18, A = side > 0 ? q.armA : q.armLA, C = side > 0 ? q.armCurl : q.armLCurl, L = (side > 0 ? q.armLen : q.armLLen) || 112, pts = [r]; let a = A == null ? 0.42 : A, x = r[0], y = r[1];
     for (let i = 1; i <= n; i++) { const u = i / n; a += (C == null ? 1.1 : C) / n * (0.4 + 1.2 * u) + Math.sin(q.t * 2.1 + u * 4 + (side < 0 ? 2 : 0)) * 0.012 * (q.wave || 0); x += side * Math.cos(a) * L / n; y += Math.sin(a) * L / n; pts.push([x, y]); } return pts; }
-  function drawArm(g, q, side = 1) { const P = armPts(q, side), n = P.length, Lf = [], Rt = [];
-    for (let i = 0; i < n; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, w = 12 * (1 - 0.72 * Math.pow(i / (n - 1), 1.2)); Lf.push([P[i][0] - dy / l * w, P[i][1] + dx / l * w]); Rt.push([P[i][0] + dy / l * w, P[i][1] - dx / l * w]); }
+  /* An arm is drawn twice. Behind the body: the whole arm and a shoulder over where its tentacle was cut away, in the
+     body's own colour, so from the outside arm and body are one shape with no gap. In front of the body: the arm again
+     (so it can cross his face with the bottle), fading in from nothing at its root, so no patch or line shows on him. */
+  function drawArm(g, q, side = 1, back = false) { const P = armPts(q, side), n = P.length, Lf = [], Rt = [], sh = deform(...(side > 0 ? SHO : SHOL), q);
+    for (let i = 0; i < n; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, u = i / (n - 1), w = (12 + 4 * Math.max(0, 1 - u / 0.35)) * (1 - 0.72 * Math.pow(u, 1.2)); Lf.push([P[i][0] - dy / l * w, P[i][1] + dx / l * w]); Rt.push([P[i][0] + dy / l * w, P[i][1] - dx / l * w]); }
     const path = () => { g.beginPath(); g.moveTo(Lf[0][0], Lf[0][1]); for (let i = 1; i < n; i++) g.lineTo(Lf[i][0], Lf[i][1]); const tp = P[n - 1]; g.quadraticCurveTo(tp[0] + (tp[0] - P[n - 2][0]) * 0.8, tp[1] + (tp[1] - P[n - 2][1]) * 0.8, Rt[n - 1][0], Rt[n - 1][1]); for (let i = n - 1; i >= 0; i--) g.lineTo(Rt[i][0], Rt[i][1]); g.closePath(); };
-    const amb = q.amb || [1, 1, 1], tint = (r, gg, b) => `rgb(${Math.round(r * amb[0])},${Math.round(gg * amb[1])},${Math.round(b * amb[2])})`;
-    path(); g.fillStyle = tint(232, 226, 215); g.fill(); g.save(); path(); g.clip(); g.fillStyle = tint(198, 191, 180); g.beginPath(); g.moveTo(P[0][0], P[0][1]); for (let i = 0; i < n; i++) g.lineTo(P[i][0], P[i][1]); for (let i = n - 1; i >= 0; i--) g.lineTo(Rt[i][0], Rt[i][1]); g.closePath(); g.fill();
+    // the body's own colour beside this shoulder, in the scene's light and as wet as he is (the same sums as the body's shader)
+    const amb = q.amb || [1, 1, 1], wet = q.wet || 0, wm = [1 - 0.18 * wet, 1 - 0.14 * wet, 1 - 0.05 * wet], sk = side > 0 ? SKIN.R : SKIN.L;
+    const col = (r, gg, b, al) => { const l = (r + gg + b) / 765, t = Math.max(0, Math.min(1, (l - 0.86) / 0.11)), hl = t * t * (3 - 2 * t) * 0.35 * wet * 255, c = [r * amb[0] * wm[0] + 0.8 * hl, gg * amb[1] * wm[1] + 0.88 * hl, b * amb[2] * wm[2] + hl].map(v => Math.round(Math.min(255, v))); return al == null ? `rgb(${c})` : `rgba(${c},${al})`; };
+    if (back) { g.fillStyle = col(sk[0], sk[1], sk[2]); g.beginPath(); g.ellipse(sh[0], sh[1], SHX, SHY, 0, 0, Math.PI * 2); g.fill(); path(); g.fill(); return; }
+    const K = 5, fadeIn = (r, gg, b) => { const gr = g.createLinearGradient(P[0][0], P[0][1], P[K][0], P[K][1]); gr.addColorStop(0, col(r, gg, b, 0)); gr.addColorStop(0.45, col(r, gg, b, 0)); gr.addColorStop(1, col(r, gg, b, 1)); return gr; };
+    let i0 = K; while (i0 < n - 2 && Math.pow((P[i0][0] - sh[0]) / SHX, 2) + Math.pow((P[i0][1] - sh[1]) / SHY, 2) < 1.3) i0++;   // where the arm is clear of the shoulder
+    path(); g.fillStyle = fadeIn(sk[0], sk[1], sk[2]); g.fill();
+    g.save(); path(); g.clip(); g.fillStyle = fadeIn(sk[0] * 0.84, sk[1] * 0.84, sk[2] * 0.84); g.beginPath(); g.moveTo(P[0][0], P[0][1]); for (let i = 0; i < n; i++) g.lineTo(P[i][0], P[i][1]); for (let i = n - 1; i >= 0; i--) g.lineTo(Rt[i][0], Rt[i][1]); g.closePath(); g.fill();
     // a highlight along the top and two suckers near the tip, like the picture
-    g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 2; g.beginPath(); for (let i = 2; i < n - 4; i++) { const p = Lf[i], c = P[i]; const xx = c[0] + (p[0] - c[0]) * 0.6, yy = c[1] + (p[1] - c[1]) * 0.6; i === 2 ? g.moveTo(xx, yy) : g.lineTo(xx, yy); } g.stroke(); g.restore();
-    [0.62, 0.8].forEach(f => { const i = Math.round(f * (n - 1)), c = P[i], rp = Rt[i], sx = c[0] + (rp[0] - c[0]) * 0.55, sy = c[1] + (rp[1] - c[1]) * 0.55; g.fillStyle = tint(90, 86, 92); g.beginPath(); g.arc(sx, sy, 3.2, 0, Math.PI * 2); g.fill(); g.fillStyle = tint(238, 232, 222); g.beginPath(); g.arc(sx - 0.6, sy - 0.6, 1.4, 0, Math.PI * 2); g.fill(); }); if (q.armInk !== false) { path(); g.lineWidth = 2.6; g.strokeStyle = 'rgba(21,18,26,0.9)'; g.lineJoin = 'round'; g.stroke(); } }
+    g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 2; g.beginPath(); for (let i = i0, f = 1; i < n - 4; i++) { const p = Lf[i], c = P[i]; const xx = c[0] + (p[0] - c[0]) * 0.6, yy = c[1] + (p[1] - c[1]) * 0.6; f ? g.moveTo(xx, yy) : g.lineTo(xx, yy); f = 0; } g.stroke(); g.restore();
+    [0.62, 0.8].forEach(f => { const i = Math.round(f * (n - 1)), c = P[i], rp = Rt[i], sx = c[0] + (rp[0] - c[0]) * 0.55, sy = c[1] + (rp[1] - c[1]) * 0.55; g.fillStyle = col(90, 86, 92); g.beginPath(); g.arc(sx, sy, 3.2, 0, Math.PI * 2); g.fill(); g.fillStyle = col(238, 232, 222); g.beginPath(); g.arc(sx - 0.6, sy - 0.6, 1.4, 0, Math.PI * 2); g.fill(); });
+    if (q.armInk !== false) { g.beginPath(); g.moveTo(Lf[i0][0], Lf[i0][1]); for (let i = i0 + 1; i < n; i++) g.lineTo(Lf[i][0], Lf[i][1]); const tp = P[n - 1]; g.quadraticCurveTo(tp[0] + (tp[0] - P[n - 2][0]) * 0.8, tp[1] + (tp[1] - P[n - 2][1]) * 0.8, Rt[n - 1][0], Rt[n - 1][1]); for (let i = n - 1; i >= i0; i--) g.lineTo(Rt[i][0], Rt[i][1]); g.lineWidth = 2.6; g.strokeStyle = 'rgba(21,18,26,0.9)'; g.lineJoin = 'round'; g.lineCap = 'round'; g.stroke(); } }
   const PTS = { hand: null, handL: null, top: [151, 8], crown: [151, 30], eyeL: [105, 135], eyeR: [193, 135], mouth: [151, 205], armL: [16, 292], armR: [292, 262], belly: [151, 230] };
   function point(name, x, y, h, pose = {}) { const q = Object.assign({}, D, pose), k = h / IH, p = name === 'hand' ? armPts(q).slice(-3)[0] : name === 'handL' ? armPts(q, -1).slice(-3)[0] : deform(...(Array.isArray(name) ? name : PTS[name] || PTS.top), q); let dx = (p[0] - FX) * k * (pose.flip ? -1 : 1), dy = (p[1] - FY) * k; const r = pose.rot || 0; return [x + dx * Math.cos(r) - dy * Math.sin(r), y + dx * Math.sin(r) + dy * Math.cos(r)]; }
   // Head angle (for hats): from the crown towards the top
@@ -90,7 +101,8 @@ void main(){ vec4 c = texture(uTex, vUv); if (c.a < .004) discard;
     gl.uniform4f(U.uBox, BOX[0], BOX[1], BOX[2], BOX[3]); ['uT:t', 'uSq:sq', 'uLean:lean', 'uWave:wave', 'uWaveF:waveF', 'uSplay:splay', 'uDroop:droop', 'uArmL:armL', 'uArmR:armR', 'uEye:eye', 'uLidL:lidL', 'uLidR:lidR', 'uLidTilt:lidTilt', 'uRimAmt:rimAmt', 'uWet:wet'].forEach(s => { const [u, n] = s.split(':'); f1(u, q[n]); });
     gl.uniform3fv(U.uAmb, q.amb); gl.uniform3fv(U.uRim, q.rim); gl.uniform2fv(U.uRimDir, q.rimDir); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(U.uTex, 0);
     gl.drawElements(gl.TRIANGLES, nIdx, gl.UNSIGNED_SHORT, 0);
-    g.save(); g.translate(x, y); if (q.rot) g.rotate(q.rot); if (q.flip) g.scale(-1, 1); g.drawImage(cv, (BOX[0] - FX) * k, (BOX[1] - FY) * k, bw * k, bh * k); g.scale(k, k); g.translate(-FX, -FY); drawArm(g, q, -1); if (pose.postArmL) pose.postArmL(g); if (pose.preArm) pose.preArm(g); drawArm(g, q); if (pose.postArm) pose.postArm(g); g.restore(); return true; }
+    g.save(); g.translate(x, y); if (q.rot) g.rotate(q.rot); if (q.flip) g.scale(-1, 1); g.save(); g.scale(k, k); g.translate(-FX, -FY); drawArm(g, q, -1, true); drawArm(g, q, 1, true); g.restore();
+    g.drawImage(cv, (BOX[0] - FX) * k, (BOX[1] - FY) * k, bw * k, bh * k); g.scale(k, k); g.translate(-FX, -FY); drawArm(g, q, -1); if (pose.postArmL) pose.postArmL(g); if (pose.preArm) pose.preArm(g); drawArm(g, q); if (pose.postArm) pose.postArm(g); g.restore(); return true; }
   function hand(pose = {}, side = 1) { const q = Object.assign({}, D, pose), P = armPts(q, side), a = P[P.length - 3], b = P[P.length - 1]; return { x: a[0], y: a[1], a: Math.atan2(b[1] - a[1], b[0] - a[0]), tip: b }; }
   return { ready, draw, point, headAngle, hand, IW, IH };
 })();

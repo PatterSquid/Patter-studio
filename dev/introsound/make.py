@@ -16,7 +16,8 @@ import numpy as np, soundfile as sf, scipy.signal as sg, subprocess, json, os, s
 SR = 48000; EPLEN = 3.2
 HERE = os.path.dirname(os.path.abspath(__file__)); DEV = os.path.dirname(HERE)
 ROOTS = [os.path.join(HERE, 'src')] + ([os.environ['INTRO_SFX']] if os.environ.get('INTRO_SFX') else [])
-OUT = os.path.join(DEV, 'assets', 'intro-sound'); TMP = os.environ.get('INTRO_TMP', '/tmp/introsound')
+OUT = os.environ.get('INTRO_OUT') or os.path.join(DEV, 'assets', 'intro-sound'); TMP = os.environ.get('INTRO_TMP', '/tmp/introsound')
+MUSIC = {'barbrawl': ('freepd/Bar Brawl.mp3', 62), 'scotsman': ('freepd/Sober Scotsman.mp3', 60), 'drunken': ('freepd/Drunken Party.mp3', 30), 'windy': ('freepd/Windy Old Weather.mp3', 30), 'folk': ('freepd/Folk Song.mp3', 120), 'hillbilly': ('freepd/Hillbilly Swing.mp3', 40), 'darkrock': ('freepd/Dark Rock.mp3', 60), 'barroom': ('freepd/Barroom Ballet.mp3', 30)}
 LV = 'lavender-cc0-sounds/'; KI = LV + 'kenney_impactsounds/Audio/'; KR = LV + 'kenney_rpgaudio/Audio/'; SP = LV + '40-cc0-water-splash-slime-sfx/'; CR = LV + '80-CC0-creature-SFX/'; CR2 = LV + '80-CC0-creature-sfx-2/'
 BF = LV + '75-cc0-breaking-falling-hit-sfx/'; C1 = LV + '100-CC0-SFX/'; C2 = LV + '100-cc0-sfx-2/'; WO = LV + 'Micro Pack - Organic Wooshes/'; WH = LV + 'bb - Slide Whistle (Aug 2021)/'; ST = 'stargate-sample-pack/'; ES = 'esc50/'; MP = 'meta-piano/'
 used = set(); _c = {}
@@ -46,6 +47,14 @@ def speed(x, k):            # faster and higher (k > 1) or slower and lower, as 
     n = int(len(x) / k); return np.interp(np.arange(n) * k, np.arange(len(x)), x).astype(np.float32)
 pitch = lambda x, semi: speed(x, 2 ** (semi / 12))
 def shelf(x, fc, d): return (x + (db(d) - 1) * hp(x, fc, 1)).astype(np.float32)   # the top lifted (or cut) from fc up
+def stereo(name):           # a track read in stereo, at 48 kHz, as it is
+    for r0 in ROOTS:
+        p = os.path.join(r0, name)
+        if os.path.exists(p): break
+    else: raise SystemExit('missing recording: ' + name)
+    used.add(name); x, r = sf.read(p, always_2d=True, dtype='float32')
+    if r != SR: g = math.gcd(SR, r); x = sg.resample_poly(x, SR // g, r // g, axis=0).astype(np.float32)
+    return x[:, 0].copy(), x[:, -1].copy()
 def rms(x): return float(np.sqrt(np.mean(x ** 2)) + 1e-12)
 def level(x, d): return x * (db(d) / rms(x))          # a bed set by its average level
 def loop(x, n, xf=0.25):    # a bed made long enough by laying it end to end with crossfades
@@ -102,26 +111,12 @@ def build():
     # ---------- the street at night: the city a long way off ----------
     c = hp(load('redeclipse-ambience/city_15.ogg'), 70); amb.add(level(cut(c, 8, 8 + D), -33), 0, 0, 0.42); amb.add(level(cut(c, 31, 31 + D), -33), 0, 0, 0.58)
 
-    # ---------- the pub: a piano, a kick and the whole bar clapping along; the crowd; all heard from the street ----------
-    beat = (B['logo'] - B['open']) / 24.0; bar = 2 * beat          # twelve bars from the door bursting to the ink hitting the lens
-    P3 = lambda n: head(load(MP + 'INSPiano_Vel03_%s_01.ogg' % n)); P4 = lambda n: head(load(MP + 'INSPiano_Vel04_%s_01.ogg' % n))
-    CH = {'G': ('G2', 'D2', ['G3', 'B3', 'D4']), 'C': ('C3', 'G2', ['E3', 'G3', 'C4']), 'D': ('D3', 'A2', ['Fs3', 'A3', 'C4'])}
-    FORM = ['G', 'G', 'C', 'G', 'D', 'D', 'G', 'G', 'C', 'G', 'D', 'D']
-    TUNE = [['D5', 'B4', 'G4', 'B4'], ['D5', 'E5', 'D5', 'B4'], ['E5', 'G5', 'E5', 'C5'], ['D5', 'B4', 'G4', 'A4'], ['Fs4', 'A4', 'C5', 'A4'], ['D5', 'C5', 'A4', 'Fs4'],
-            ['G4', 'B4', 'D5', 'G5'], ['G5', None, 'D5', 'B4'], ['E5', 'G5', 'E5', 'C5'], ['D5', 'B4', 'G4', 'B4'], ['A4', 'C5', 'D5', 'Fs5'], ['A5', 'Fs5', 'D5', 'A4']]
-    up = {'Fs4': 'Fs5', 'G4': 'G5', 'A4': 'A5', 'B4': 'B5', 'C5': 'C6', 'D5': 'D6', 'E5': 'E6', 'Fs5': 'Fs6', 'G5': 'G6', 'A5': 'A6'}
-    note = lambda n, d: fade(cut(P3(n), 0, d), 0.001, 0.09)
-    kick = head(load(ST + 'karoryfer/kicks/kick_Szpaderski_24_dampened.wav')); hat = head(load(ST + 'karoryfer/hihats/hihat_BRD_closed.wav')); clap = head(load(ST + 'freesound/drums/clap/493707__bastianpusch__handclap01.wav'))
+    # ---------- the pub: the jukebox is a real track (FreePD, CC0), the crowd; all heard from the street ----------
+    # the track is picked up where it is in full swing, with one of its beats landing as the door bursts
+    mkey = os.environ.get('INTRO_MUSIC', 'barbrawl'); mname, mat = MUSIC[mkey if mkey in MUSIC else 'barbrawl']; mL, mR = stereo(mname); lo = lp(np.abs(lp(hp((mL + mR) / 2, 40), 160)), 12); on = np.maximum(0, np.diff(lo, prepend=lo[0]))
+    a0 = int((mat - 1.0) * SR); s_on = (a0 + int(np.argmax(on[a0:a0 + 2 * SR]))) / SR; m0 = int((s_on - B['open']) * SR); nm = int((B['splat'] + 0.6) * SR)
+    g = (0 if mkey == 'none' else db(-19)) / rms((mL[m0:m0 + nm] + mR[m0:m0 + nm]) / 2); pubdry.L[:nm] += mL[m0:m0 + nm] * g; pubdry.R[:nm] += mR[m0:m0 + nm] * g   # INTRO_MUSIC=none: the crowd alone
     r = np.random.default_rng(7)
-    for b in range(-3, 12):                                              # three bars before the door opens, then the twelve
-        t0 = B['open'] + b * bar; ch = CH[FORM[b % 12]]
-        for k in range(2):
-            tb = t0 + k * beat; pubdry.add(note(ch[k], beat * 1.3), tb, -8, 0.45); pubdry.add(kick, tb, -7, 0.5); pubdry.add(hat, tb, -24, 0.6)
-            for cn in ch[2]: pubdry.add(note(cn, beat * 0.55), tb + beat / 2 + r.uniform(0, 0.006), -13, 0.5)
-            pubdry.add(hat, tb + beat / 2, -20, 0.6)
-            for q in range(3): pubdry.add(pitch(clap, r.uniform(-2, 2)), tb + beat / 2 + r.uniform(-0.02, 0.03), -17 + r.uniform(-3, 0), r.uniform(0.2, 0.8))
-        for i, n in enumerate(TUNE[b % 12]):
-            if n: tn = t0 + i * beat / 2 + r.uniform(-0.004, 0.004); pubdry.add(note(n, beat * 0.9), tn, -9, 0.55); pubdry.add(note(up[n], beat * 0.7), tn + 0.004, -17, 0.6)
     # the bar: a crowd cheering and clapping, and folk laughing
     cheer = [level(load(ES + 'clapping/5-221567-A-22.wav'), -24), level(load(ES + 'clapping/5-221568-A-22.wav'), -24)]
     pubdry.add(loop(lp(cheer[0], 3500), N, 0.6), 0, -11, 0.35); pubdry.add(loop(lp(cheer[1], 3500), N, 0.6)[::1], 1.7, -11, 0.65)
@@ -134,7 +129,7 @@ def build():
     cutoff = 1 - sm((t - B['splat'] + 0.05) / 0.12)                        # the ink on the lens ends the scene's sound
     pub = Bus(N)
     for chn in 'LR':
-        d = getattr(pubdry, chn); wall = lp(lp(d, 300, 2), 420, 2) * db(-7); door = hp(lp(d, 5200, 2), 140) * db(-6.5)
+        d = getattr(pubdry, chn); wall = lp(lp(d, 380, 2), 520, 2) * db(-4.5); door = hp(lp(d, 5200, 2), 140) * db(-6.5)
         setattr(pub, chn, ((wall * (1 - op) * far + door * op) * cutoff).astype(np.float32))
     pan = 0.5 - 0.13 * sm(t / 4.0)                                         # the pub is left behind to the left as the camera follows him
     Lm = pub.L.copy(); pub.L = (pub.L * np.cos(pan * math.pi / 2) * 1.3 + pub.R * 0.25).astype(np.float32); pub.R = (pub.R * np.sin(pan * math.pi / 2) * 1.3 + Lm * 0.1).astype(np.float32)
@@ -230,8 +225,6 @@ def build():
         title.add(pitch(head(load(f)), pt), T + d0, g0, 0.5 + r.uniform(-0.12, 0.12))
     title.add(thud, T, -3, 0.5); title.add(lp(K('impactGlass_medium', 2), 2500), T, -15, 0.5)
     for i, tdp in enumerate((T + 0.95, T + 1.5, T + 2.3, T + 3.4)): title.add(pitch(head(load(C1 + 'plop_01.ogg')), -7 - i), tdp, -22 - i, 0.3 + 0.13 * i)      # ink still dripping
-    # the tune's last chord lands with it, on the piano the bar was singing to, and is left to ring
-    for i, n in enumerate(['G1', 'G2', 'D3', 'G3', 'B3', 'D4', 'G4', 'B4', 'D5', 'G5']): title.add(fade(cut(P4(n), 0, 3.6), 0.001, 1.6), B['logo'] + i * 0.004, -11 if i > 1 else -8, 0.3 + 0.04 * i)
     title.add(head(load(ST + 'sgossner/VCSL/Membranophones/Bass Drum 1/' + sorted(os.listdir(next(os.path.join(rt, ST + 'sgossner/VCSL/Membranophones/Bass Drum 1') for rt in ROOTS if os.path.isdir(os.path.join(rt, ST + 'sgossner/VCSL/Membranophones/Bass Drum 1')))))[0])), B['logo'], -8, 0.5)
     # the cone: whistling down, and a hollow bonk on the squid's heid
     drop = load(WH + 'Fast Drop 2.wav'); pd = int(np.argmax(lp(np.abs(drop), 30))) / SR; e0 = B['bonk'] - min(len(drop) / SR, pd + 0.2)

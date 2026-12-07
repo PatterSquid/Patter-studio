@@ -1194,6 +1194,12 @@ this needs done. Do this now". Read as: the same cut scene and the same gags (he
 real recordings, and the motion made smooth and given weight. He was sent `Intro before and after.mp4` (the published
 intro with its sound, then the new one). Publish only when he says so; if he names a sound or a move, change that one.
 
+**His answer the same day**: "Its good but the music is terrible. Also the squids arms are disconnected from the body. I
+would like them to appear connected. Music needs sorted first of all". The music was a tune written here and played on
+sampled piano and drums: **do not write music for him again; use real recorded tracks**. It is now a real track (below)
+and the piano chord under the title is gone. He was sent `Intro before and after 2.mp4` and `Pub music options.mp4`
+(the first five seconds with each of four tracks and with none, numbered): he picks by ear.
+
 * **The rules kept.** The intro is exactly as long as it was (`B.end` 14.449 s plus the hold) and every beat in
   `IntroScenes.B` is where it was, so videos that carry it stay in step. Same settings, same panel. New beats only add:
   `B.sh` (the three heaves of the shove), `B.rat` (two thumps on the door before it bursts), `B.gl` (the three gulps),
@@ -1220,11 +1226,18 @@ intro with its sound, then the new one). Publish only when he says so; if he nam
   * His face: nothing switches in one frame (`pose`: the lids, the swallow, the heaves and the spew are blends), he
     blinks coming round, breathes while he stands, swallows three times (`B.gl`), and the spew winds down, lets go over
     two frames and rings.
+  * **His arms are part of him** (`drawArm` in squid.js). The two outer tentacles are cut off his picture and drawn as
+    bendy arms; they began as blunt ends beside a square notch in his side, each with its own ink line, so they floated
+    (in the published intro too). Now the cut takes the whole root (from y 203), and each arm is drawn twice: behind the
+    body, the whole arm and a shoulder (`SHO`, an ellipse over the cut) in the body's own colour read from the picture
+    beside it (`SKIN`), lit and wet as the body's shader does it; and in front, fading in from nothing at its root, with
+    its ink line only once it is clear of the shoulder. Do not put a flat patch on the body in front (it showed as an
+    oval, worse when he is wet).
   * The title: the ink stays alive (`inkSplat`: a pool of cold light, highlights that creep, seven slow runs with a bead:
     they are ink, not rain), the card pushes in slowly for as long as it is held, the logo lands with a ring in the ink,
     a light crosses the logo once after the cone.
 * **The sound is real recordings** (`dev/introsound/`). `make.py` reads the beats from `src/intro_scenes.js` through node
-  and lays about 160 recordings on them (numpy, scipy, soundfile, ffmpeg with libopus), giving three stems in
+  and lays about 120 recordings on them (numpy, scipy, soundfile, ffmpeg with libopus), giving three stems in
   `dev/assets/intro-sound/` (`base.ogg` everything, `ep.ogg` the episode line thumping down, `bonk.ogg` the loose word;
   `info.json` the beats it was made for). `build.py` embeds them as `INTRO_SOUND` (`src/intro_sound.js`, generated,
   about 0.4 MB in the app); `Intro.soundReady()` reads them once and `stemSound` adds them up for his volume and hold
@@ -1233,17 +1246,23 @@ intro with its sound, then the new one). Publish only when he says so; if he nam
   * **When a beat moves, run `python3 introsound/make.py` again and build**, or the sound is out of step.
     `--collect` (with `INTRO_SFX` pointing at fuller libraries) copies whatever it used into `introsound/src/`.
   * Every recording is CC0 or public domain, so nothing needs a credit in a video: `introsound/NOTICE.md` names who made
-    each one (Kenney, rubberduck's OpenGameArt packs, Ben Burnes, Meta's upright piano, VCSL and Karoryfer drums, a
-    Red Eclipse city ambience, and twelve CC0 Freesound clips from ESC-50, checked one by one against its licence list).
+    each one (`notice.py` writes it from `used.txt`: Kenney, rubberduck's OpenGameArt packs, Ben Burnes, VCSL percussion,
+    a Red Eclipse city ambience, twelve CC0 Freesound clips from ESC-50 checked one by one against its licence list, and
+    the pub's tune from FreePD).
     Only GitHub and jsdelivr can be reached from this workspace, so that is where they came from; keep to CC0 if more
     are added (no CC BY: he would have to credit it under every video).
-  * What is in it: the city far off; the pub (an original twelve bar tune on the upright piano with a kick and the bar
-    clapping, a crowd, laughs) heard through the wall, opening up while the door is open, and its last chord landing with
-    the ink on the lens and left to ring under the title; thumps on the door, the burst, a wet squeeze and pop; grunts,
+  * **The pub's music is a real track**: "Bar Brawl" by Bryan Teoh (FreePD, dedicated to the public domain in 2020;
+    `introsound/src/freepd/`), picked up where it is in full swing with one of its beats landing as the door bursts,
+    heard through the wall, opening up while the door is open, cut off by the ink. `MUSIC` in make.py holds others
+    tried (`INTRO_MUSIC=scotsman`, Kevin MacLeod's pipes, `drunken`, `darkrock`, or `none` for the crowd alone; their
+    files are not in the repo: the whole FreePD collection, all CC0, is at github.com/0lhi/FreePD, about a thousand
+    tracks, and its file list can be had with a blobless clone). If he picks another, set it as the default there,
+    run with `--collect`, then `notice.py`.
+  * What else is in it: the city far off; the pub's crowd and laughs; thumps on the door, the burst, a wet squeeze and pop; grunts,
     scuffs and cloth for the shove; a swish, punch and thud for the boot; a slide whistle up and over for the flight; the
     road (thuds, a scrape, grit); the slam; a slurp, a pop and a spring as he gets up; the cap, the bottle; the BMX
     (freewheel, a bell, his laugh going past with the pitch dropping, the puddle, drips after); three real gulps; his
-    belly, two heaves, the spew; the splat; the cone whistling down onto a log drum and a conga.
+    belly, two heaves, the spew; the splat; the cone whistling down onto a log drum and a conga. No music under the title.
   * Loudness is matched to the old sound (integrated 20.3 LUFS under full scale, peaks 2.7 dB under), so it sits in his
     videos as before. **It was mixed by measurement, not by ear** (no ears here: levels, spectrograms, the beats): when
     he says a sound is wrong, change that event in `make.py` (each is a line with its recording, time, level and place).

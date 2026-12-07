@@ -4,18 +4,18 @@ The intro's sound (`dev/assets/intro-sound/`, built by `dev/introsound/make.py`)
 `dev/introsound/src/`. Every one of them is CC0 1.0 or public domain: it may be used in anything, changed and passed on,
 and nobody has to be credited in a video. This file is the record of who made each one, as thanks and as proof.
 
-All were fetched in December 2026 from the public GitHub copies named below (two of them through the catalogue at
+All were fetched in December 2026 from the public GitHub copies named below (most through the catalogue at
 https://github.com/Robj1925/free-sfx-library, which keeps each pack's own licence text beside it). The folder names
 under `src/` are the folders they came in.
 
-## Meta Piano, an upright piano sampled note by note
+## The tune on the pub's jukebox: "Bar Brawl"
 
-* By: Meta Platforms, Creative Audio team
+* By: Bryan Teoh (FreePD Music). The file's own tag: "This piece was composed and dedicated to the Public Domain in 2020"
 * Licence: CC0 1.0
-* From: https://github.com/facebookincubator/Meta-open-sound
-* Files used (39):
+* From: https://github.com/0lhi/FreePD (a copy of freepd.com, which has since closed)
+* Files used (1):
 
-  `INSPiano_Vel03_A2_01.ogg`, `INSPiano_Vel03_A3_01.ogg`, `INSPiano_Vel03_A4_01.ogg`, `INSPiano_Vel03_A5_01.ogg`, `INSPiano_Vel03_A6_01.ogg`, `INSPiano_Vel03_B3_01.ogg`, `INSPiano_Vel03_B4_01.ogg`, `INSPiano_Vel03_B5_01.ogg`, `INSPiano_Vel03_C3_01.ogg`, `INSPiano_Vel03_C4_01.ogg`, `INSPiano_Vel03_C5_01.ogg`, `INSPiano_Vel03_C6_01.ogg`, `INSPiano_Vel03_D2_01.ogg`, `INSPiano_Vel03_D3_01.ogg`, `INSPiano_Vel03_D4_01.ogg`, `INSPiano_Vel03_D5_01.ogg`, `INSPiano_Vel03_D6_01.ogg`, `INSPiano_Vel03_E3_01.ogg`, `INSPiano_Vel03_E5_01.ogg`, `INSPiano_Vel03_E6_01.ogg`, `INSPiano_Vel03_Fs3_01.ogg`, `INSPiano_Vel03_Fs4_01.ogg`, `INSPiano_Vel03_Fs5_01.ogg`, `INSPiano_Vel03_Fs6_01.ogg`, `INSPiano_Vel03_G2_01.ogg`, `INSPiano_Vel03_G3_01.ogg`, `INSPiano_Vel03_G4_01.ogg`, `INSPiano_Vel03_G5_01.ogg`, `INSPiano_Vel03_G6_01.ogg`, `INSPiano_Vel04_B3_01.ogg`, `INSPiano_Vel04_B4_01.ogg`, `INSPiano_Vel04_D3_01.ogg`, `INSPiano_Vel04_D4_01.ogg`, `INSPiano_Vel04_D5_01.ogg`, `INSPiano_Vel04_G1_01.ogg`, `INSPiano_Vel04_G2_01.ogg`, `INSPiano_Vel04_G3_01.ogg`, `INSPiano_Vel04_G4_01.ogg`, `INSPiano_Vel04_G5_01.ogg`
+  `Bar Brawl.mp3`
 
 ## Kenney Impact Sounds and RPG Audio
 
@@ -64,7 +64,7 @@ under `src/` are the folders they came in.
 
 ## beast_or_animal
 
-* By: in the lavender.pet CC0 collection
+* By: not named; in the lavender.pet collection under its CC0 licence
 * Licence: CC0 1.0
 * From: https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds
 * Files used (1):
@@ -73,39 +73,21 @@ under `src/` are the folders they came in.
 
 ## The numbered CC0 sound packs (100 CC0 SFX and its second set, 80 CC0 creature SFX and its second set, 75 CC0 breaking falling hit SFX, 40 CC0 water splash slime SFX, 25 CC0 mud SFX)
 
-* By: rubberduck (OpenGameArt.org)
+* By: rubberduck (OpenGameArt.org, where each pack is listed under his name as CC0)
 * Licence: CC0 1.0
-* From: https://opengameart.org/users/rubberduck
+* From: https://opengameart.org/content/cc0-audio-uploader-rubberduck
 * Files used (55):
 
   `door_close_04.ogg`, `glass_02.ogg`, `glass_03.ogg`, `plop_01.ogg`, `plop_02.ogg`, `slam_02.ogg`, `slam_03.ogg`, `slam_04.ogg`, `spring_02.ogg`, `spring_05.ogg`, `sfx100v2_air_01.ogg`, `sfx100v2_air_03.ogg`, `sfx100v2_door_03.ogg`, `sfx100v2_footstep_wet_01.ogg`, `sfx100v2_footstep_wet_02.ogg`, `sfx100v2_footstep_wet_03.ogg`, `mud_03.ogg`, `mud_07.ogg`, `mud_12.ogg`, `slime_02.ogg`, `slime_03.ogg`, `slime_04.ogg`, `slime_05.ogg`, `slime_08.ogg`, `slime_09.ogg`, `slime_10.ogg`, `slime_13.ogg`, `slime_15.ogg`, `slime_16.ogg`, `splash_02.ogg`, `splash_03.ogg`, `splash_05.ogg`, `splash_07.ogg`, `splash_11.ogg`, `splash_13.ogg`, `splash_14.ogg`, `splash_15.ogg`, `bfh1_hit_02.ogg`, `bfh1_hit_06.ogg`, `bfh1_hit_07.ogg`, `bfh1_rock_falling_01.ogg`, `bfh1_rock_falling_02.ogg`, `bfh1_rock_falling_03.ogg`, `bfh1_rock_falling_04.ogg`, `bfh1_rock_falling_05.ogg`, `breath.ogg`, `burble_01.ogg`, `burble_02.ogg`, `burp_01.ogg`, `burp_02.ogg`, `cough_03.ogg`, `spit_02.ogg`, `breath_02.ogg`, `grunt_06.ogg`, `grunt_09.ogg`
-
-## Karoryfer Samples drums (in the Stargate sample pack)
-
-* By: Karoryfer Samples
-* Licence: CC0 1.0
-* From: https://github.com/stargatedaw/stargate-sample-pack
-* Files used (2):
-
-  `hihat_BRD_closed.wav`, `kick_Szpaderski_24_dampened.wav`
 
 ## Versilian Community Sample Library and VCSO 2 CE percussion (in the Stargate sample pack)
 
 * By: Sam Gossner, Versilian Studios
 * Licence: CC0 1.0
-* From: https://github.com/sgossner/VCSL
+* From: https://github.com/stargatedaw/stargate-sample-pack
 * Files used (5):
 
   `BDrumNew_hit_v2_rr1_Sum.wav`, `Conga_HitN_v3_rr1_Sum.wav`, `BellTree_Stroke1_v1_Sum.wav`, `LogDrumHi_MedM_v1_rr2_Sum.wav`, `LogDrumHi_MedM_v2_rr1_Sum.wav`
-
-## A hand clap from Freesound (in the Stargate sample pack, which holds only CC0 Freesound samples)
-
-* By: bastianpusch (Freesound 493707)
-* Licence: CC0 1.0
-* From: https://freesound.org/s/493707/
-* Files used (1):
-
-  `493707__bastianpusch__handclap01.wav`
 
 ## City ambience
 
@@ -116,7 +98,7 @@ under `src/` are the folders they came in.
 
   `city_15.ogg`
 
-## Field recordings from Freesound, as five second clips in the ESC-50 set (only the clips whose own licence is CC0 are used)
+## Field recordings from Freesound, as five second clips in the ESC-50 set (only clips whose own licence is CC0)
 
 * By: the recordists named below
 * Licence: CC0 1.0
