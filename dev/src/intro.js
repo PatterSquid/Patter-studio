@@ -840,7 +840,22 @@ void main(){
   }
 
   /* ================= Sound ================= */
-  function sound(cfg, sr = 48000) {
+  /* The cut scene's sound is real recordings, mixed outside the app (dev/introsound/make.py lays them on the scene's own
+     beats) and carried here as three Ogg Opus stems (INTRO_SOUND, embedded by build.py): everything that is always there,
+     the episode line thumping down, and the loose word bouncing. They are read once (soundReady) and added up below.
+     If they cannot be read the old made up sound is used, so the intro is never silent. */
+  let STEMS = null, stemsP = null;
+  function soundReady() { if (stemsP) return stemsP; if (typeof INTRO_SOUND === 'undefined' || typeof OfflineAudioContext === 'undefined') return (stemsP = Promise.resolve(null));
+    const ac = new OfflineAudioContext(2, 48000, 48000), dec = async u => { const a = await ac.decodeAudioData(await (await fetch(u)).arrayBuffer()); return [a.getChannelData(0), a.getChannelData(a.numberOfChannels > 1 ? 1 : 0)]; };
+    return (stemsP = Promise.all([dec(INTRO_SOUND.base), dec(INTRO_SOUND.ep), dec(INTRO_SOUND.bonk)]).then(([base, ep, bonk]) => (STEMS = { base, ep, bonk })).catch(e => { console.warn('intro sound', e); return null; })); }
+  function stemSound(cfg, sr) { const D = duration(cfg), N = Math.ceil(D * sr), Lc = new Float32Array(N), Rc = new Float32Array(N), S = STEMS, n0 = Math.min(N, S.base[0].length); Lc.set(S.base[0].subarray(0, n0)); Rc.set(S.base[1].subarray(0, n0));
+    const lay = (stem, t0) => { const i0 = Math.round(t0 * sr), n = Math.min(stem[0].length, N - i0); for (let k = 0; k < n; k++) { Lc[i0 + k] += stem[0][k]; Rc[i0 + k] += stem[1][k]; } };
+    if (epOf(cfg)) { lay(S.ep, INTRO_SOUND.epAt); if (epOf(cfg).trim().split(/\s+/).length > 1) lay(S.bonk, INTRO_SOUND.epAt); }
+    // his volume (0.9 is as mixed), peaks rounded off if he turns it up, and whatever the hold it dies away over the last half second
+    const vv = cfg.sound && cfg.sound.vol != null ? +cfg.sound.vol : 0.9, g = (isFinite(vv) ? cl(vv, 0, 1.5) : 0.9) / 0.9, fo = Math.min(N, Math.round(0.5 * sr)), soft = v => { const a = Math.abs(v); return a <= 0.8 ? v : Math.sign(v) * (0.8 + 0.19 * Math.tanh((a - 0.8) / 0.19)); };
+    for (let i = 0; i < N; i++) { const f = i > N - fo ? (N - i) / fo : 1; Lc[i] = soft(Lc[i] * g) * f; Rc[i] = soft(Rc[i] * g) * f; }
+    if (cfg.sound && cfg.sound.on === false) { Lc.fill(0); Rc.fill(0); } return { L: Lc, R: Rc, sr }; }
+  function sound(cfg, sr = 48000) { if (styleOf(cfg) === 'swally' && STEMS && sr === 48000) return stemSound(cfg, sr);
     const st = styleOf(cfg), D = duration(cfg), N = Math.ceil(D * sr), Lc = new Float32Array(N), Rc = new Float32Array(N), r = rng(hash(st + nameOf(cfg))), TAU = Math.PI * 2;
     const add = (t0, len, pan, fn) => { const i0 = Math.round(t0 * sr), n = Math.round(len * sr), gl = Math.cos(pan * Math.PI / 2), gr = Math.sin(pan * Math.PI / 2); for (let k = 0; k < n; k++) { const j = i0 + k; if (j < 0 || j >= N) continue; const v = fn(k / sr, k); Lc[j] += v * gl; Rc[j] += v * gr; } };
     const nz = () => r() * 2 - 1;
@@ -945,11 +960,11 @@ void main(){
     for (let i = 0; i < n; i++) { dv.setInt16(44 + i * 4, Math.round(cl(L[i], -1, 1) * 32767), true); dv.setInt16(46 + i * 4, Math.round(cl(R[i], -1, 1) * 32767), true); }
     return new Blob([buf], { type: 'audio/wav' }); }
   // What the sound depends on, so a clip in a video can find (or make) the right one
-  const soundKey = cfg => JSON.stringify([styleOf(cfg), nameOf(cfg).length, styleOf(cfg) === 'neon' ? neonKey(cfg) : 0, !!lineOf(cfg), !!epOf(cfg), +(+cfg.hold || 0).toFixed(2), cfg.sound && cfg.sound.on === false ? 0 : 1, +(cfg.sound && cfg.sound.vol != null ? +cfg.sound.vol : 0.9).toFixed(2), 1]);
+  const soundKey = cfg => JSON.stringify([styleOf(cfg), nameOf(cfg).length, styleOf(cfg) === 'neon' ? neonKey(cfg) : 0, !!lineOf(cfg), !!epOf(cfg), +(+cfg.hold || 0).toFixed(2), cfg.sound && cfg.sound.on === false ? 0 : 1, +(cfg.sound && cfg.sound.vol != null ? +cfg.sound.vol : 0.9).toFixed(2), epOf(cfg).trim().split(/\s+/).length > 1 ? 2 : 1, 2]);
   const soundId = cfg => 'builtin-introtab-' + hash(soundKey(cfg)).toString(36);
   const making = {};
   function ensureSound(cfg) { if (typeof CutMedia === 'undefined') return Promise.resolve(null); const id = soundId(cfg); if (CutMedia.info(id)) return Promise.resolve(id);
-    return making[id] || (making[id] = CutMedia.importFile(new File([wav(cfg)], 'Intro sound.wav', { type: 'audio/wav' }), null, { id, builtin: true }).then(m => { delete making[id]; return m.id; }, e => { delete making[id]; throw e; })); }
+    return making[id] || (making[id] = soundReady().then(() => CutMedia.importFile(new File([wav(cfg)], 'Intro sound.wav', { type: 'audio/wav' }), null, { id, builtin: true })).then(m => { delete making[id]; return m.id; }, e => { delete making[id]; throw e; })); }
   let playing = null;
   function listen(cfg) { if (playing) { try { playing.stop(); } catch (e) { } playing = null; return false; } const { L, R, sr } = sound(cfg), ac = new (window.AudioContext || window.webkitAudioContext)(), b = ac.createBuffer(2, L.length, sr); b.copyToChannel(L, 0); b.copyToChannel(R, 1); const s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(); s.onended = () => { playing = null; ac.close(); }; playing = s; return true; }
 
@@ -984,7 +999,7 @@ void main(){
     root.append(card('Sound', H('p', { className: 'hint', textContent: 'Made to fit the picture exactly. In the Video tab it plays under the clip by itself; here you can listen or save it as a WAV for After Effects.' }),
       field('Sound', seg(S0.on !== false ? '1' : '0', [['1', 'On'], ['0', 'Off']], v => { S0.on = v === '1'; redo(); })),
       field('Volume', num(S0.vol, v => { S0.vol = Math.round(v * 100) / 100; changed(); }, 0, 1.5, 0.05, 'Volume')),
-      H('div', { className: 'btnrow' }, btn('▶ Listen', () => { const on = listen(cfg); note.textContent = on ? 'Playing. Press Listen again to stop.' : ''; }), btn('Save the sound (WAV)', () => { const b = wav(cfg), a = H('a', { href: URL.createObjectURL(b), download: (nameOf(cfg) || 'intro') + ' intro sound.wav' }); document.body.append(a); a.click(); a.remove(); }),
+      H('div', { className: 'btnrow' }, btn('▶ Listen', () => soundReady().then(() => { const on = listen(cfg); note.textContent = on ? 'Playing. Press Listen again to stop.' : ''; })), btn('Save the sound (WAV)', async () => { await soundReady(); const b = wav(cfg), a = H('a', { href: URL.createObjectURL(b), download: (nameOf(cfg) || 'intro') + ' intro sound.wav' }); document.body.append(a); a.click(); a.remove(); }),
         typeof Intro.exportWithSound === 'function' ? btn('Export MP4 with the sound', () => Intro.exportWithSound(cfg), 'primary') : ''), note));
   }
 
@@ -994,5 +1009,5 @@ void main(){
       { id: 'hold', start: m, end: m + Math.max(0.01, h), label: 'Hold', colour: '#3a4660', move: false, trim: 'end', minLen: 0.01, maxLen: 10, title: 'Drag the right edge to hold the last shot for longer' }] }]; },
     update(cfg, id, ch) { if (id === 'hold') cfg.hold = Math.max(0, Math.min(10, Math.round((ch.end - ch.start) * 10) / 10)); },
     scene(root, cfg, changed) { form(root, cfg, changed); } };
-  return { id: 'intro', name: 'Intro', STYLES, LINES, defaults, duration, draw, form, editor, ready, sound, wav, soundId, soundKey, ensureSound, listen, styleOf, lineOf, nameOf, mainLen, exportWithSound: null };
+  return { id: 'intro', name: 'Intro', STYLES, LINES, defaults, duration, draw, form, editor, ready, sound, wav, soundId, soundKey, ensureSound, soundReady, listen, styleOf, lineOf, nameOf, mainLen, exportWithSound: null };
 })();

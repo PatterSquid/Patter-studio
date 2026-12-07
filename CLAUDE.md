@@ -1179,11 +1179,83 @@ moment later (`Intro.ensureSound`, keyed on the settings).
   exactly like 1080p. Fonts in `src/fonts.js` (`PATTER_FONTS`, `PatterFonts.ready()`; licences in `assets/fonts`).
 * The old styles (ink, battered, neon, epic, 3D in `g3.js`) are still in `intro.js` so old projects open, but are not
   offered. He rejected them, the vector squid, the 3D street and several gags along the way.
-* Sound (`Intro.sound`, branch `swally`): music through the pub wall, the door, the boot, the face plant and scrape, the
+* Sound (`Intro.sound`, branch `swally`; **since the intro pass below this made up sound is only the fall back**): music through the pub wall, the door, the boot, the face plant and scrape, the
   door slam, the bike, the splash, drips, glugs, heaves, the spew, the splat, the episode thump and the loose word's bonk,
   the cone. No rain. In the Video tab the clip plays it through a built in media file `Intro.soundId(cfg)`.
 * Tests: `tests/intro_video.py` (no Intro tab, Add intro, the panel edits pub and episode, sound remade, undo, double
   click, export with picture and sound).
+
+### The intro pass (7 December 2026; branch `intro-pass`, NOT yet published: he has the before and after)
+
+He asked (7 December): "Can you do a full, comprehensive and top class improvement of my intro animation? The particular
+issues are around the sounds, which are very artificial and poor. Use real sounds where you need to, you have creative
+control. Also, the animation generally needs smoothed and improved, so a clear and comprehensive update to the quality of
+this needs done. Do this now". Read as: the same cut scene and the same gags (he approved those), every sound made from
+real recordings, and the motion made smooth and given weight. He was sent `Intro before and after.mp4` (the published
+intro with its sound, then the new one). Publish only when he says so; if he names a sound or a move, change that one.
+
+* **The rules kept.** The intro is exactly as long as it was (`B.end` 14.449 s plus the hold) and every beat in
+  `IntroScenes.B` is where it was, so videos that carry it stay in step. Same settings, same panel. New beats only add:
+  `B.sh` (the three heaves of the shove), `B.rat` (two thumps on the door before it bursts), `B.gl` (the three gulps),
+  `B.slam`.
+* **What was wrong with the motion** (`node tests/intro_trace.js`, which follows where he is, the camera and his face 240
+  times a second and lists any step far bigger than its neighbours): 19 jumps and two key lists whose times ran backwards
+  (a 7 degree snap of his body at 1.63 s among them); every value eased to a stop at every key, so he and the camera
+  stopped and started between poses; he appeared in front of the door from nowhere; nothing that moved fast had any blur.
+  Now: no jumps, none out of order.
+* **What changed in the picture** (all in `dev/src/intro_scenes.js`):
+  * `key()` joins keys with one smooth curve (the auto clamped handles animators use: it flows through a key that is on
+    the way and rests only where the value turns round or holds). Give it an ease as third argument for the old way.
+  * The camera is hand held (`where`): a small drift all the time, and each hit in `KNOCK` knocks it and lets it ring
+    down (it was a buzz of `sin(t * 90)`).
+  * The door shudders twice and bursts with a bounce; the shapes in the pub windows bob to the music; he comes through
+    the door as a dark thin shape (clipped to the doorway), squeezed (`SQZ`: thin, fat, himself). The shove is three
+    heaves with the bouncer's arms at his back (`shover`). A hit star at the boot and at the road (`star`).
+  * **True motion blur** (`smearOf`, `fast`, `matOf`): a thing that moves fast is drawn once on its own surface and that
+    picture is laid down at up to 8 moments across the last sixtieth of a second (where it was, turned and stretched as
+    it was), added at an equal share. Used for him (boot, flight, road, getting up, the spew letting go), the bouncer's
+    leg, his cap spinning off, the ned going past, the cone and the episode line falling. One drawing and copies, and a
+    smeared thing is never drawn at more than about a million pixels: export frames cost what they did (below). Do not
+    go back to drawing the thing again for every moment: that made blurred frames eight times the cost.
+  * His face: nothing switches in one frame (`pose`: the lids, the swallow, the heaves and the spew are blends), he
+    blinks coming round, breathes while he stands, swallows three times (`B.gl`), and the spew winds down, lets go over
+    two frames and rings.
+  * The title: the ink stays alive (`inkSplat`: a pool of cold light, highlights that creep, seven slow runs with a bead:
+    they are ink, not rain), the card pushes in slowly for as long as it is held, the logo lands with a ring in the ink,
+    a light crosses the logo once after the cone.
+* **The sound is real recordings** (`dev/introsound/`). `make.py` reads the beats from `src/intro_scenes.js` through node
+  and lays about 160 recordings on them (numpy, scipy, soundfile, ffmpeg with libopus), giving three stems in
+  `dev/assets/intro-sound/` (`base.ogg` everything, `ep.ogg` the episode line thumping down, `bonk.ogg` the loose word;
+  `info.json` the beats it was made for). `build.py` embeds them as `INTRO_SOUND` (`src/intro_sound.js`, generated,
+  about 0.4 MB in the app); `Intro.soundReady()` reads them once and `stemSound` adds them up for his volume and hold
+  (it dies away over the last half second). If they cannot be read the old made up sound still plays. `soundKey` ends in
+  2 now, so every video makes its intro sound again by itself.
+  * **When a beat moves, run `python3 introsound/make.py` again and build**, or the sound is out of step.
+    `--collect` (with `INTRO_SFX` pointing at fuller libraries) copies whatever it used into `introsound/src/`.
+  * Every recording is CC0 or public domain, so nothing needs a credit in a video: `introsound/NOTICE.md` names who made
+    each one (Kenney, rubberduck's OpenGameArt packs, Ben Burnes, Meta's upright piano, VCSL and Karoryfer drums, a
+    Red Eclipse city ambience, and twelve CC0 Freesound clips from ESC-50, checked one by one against its licence list).
+    Only GitHub and jsdelivr can be reached from this workspace, so that is where they came from; keep to CC0 if more
+    are added (no CC BY: he would have to credit it under every video).
+  * What is in it: the city far off; the pub (an original twelve bar tune on the upright piano with a kick and the bar
+    clapping, a crowd, laughs) heard through the wall, opening up while the door is open, and its last chord landing with
+    the ink on the lens and left to ring under the title; thumps on the door, the burst, a wet squeeze and pop; grunts,
+    scuffs and cloth for the shove; a swish, punch and thud for the boot; a slide whistle up and over for the flight; the
+    road (thuds, a scrape, grit); the slam; a slurp, a pop and a spring as he gets up; the cap, the bottle; the BMX
+    (freewheel, a bell, his laugh going past with the pitch dropping, the puddle, drips after); three real gulps; his
+    belly, two heaves, the spew; the splat; the cone whistling down onto a log drum and a conga.
+  * Loudness is matched to the old sound (integrated 20.3 LUFS under full scale, peaks 2.7 dB under), so it sits in his
+    videos as before. **It was mixed by measurement, not by ear** (no ears here: levels, spectrograms, the beats): when
+    he says a sound is wrong, change that event in `make.py` (each is a line with its recording, time, level and place).
+* **Numbers** (here, software drawing): a frame at full HD averages 193 ms against 188 for the published intro (the
+  squid's own drawing is nearly all of it), the helpers draw it the same as the page to the pixel (`intro_workers.py`),
+  the app is 5.83 MB against 5.40.
+* **Tests** (`dev/tests/`): `intro_trace.js` (node, no browser: jumps and key order; works on the published build too),
+  `intro_render.py OUT` (frames or a contact sheet: `SHEET`, `AT`, `FROM`, `TO`, `EP`, `WAV=1` saves the sound),
+  `intro_time.py [port] [fps]` (frame times at full HD, second by second), `intro_workers.py` (helpers against the
+  page), `intro_before_after.py OUT.mp4` (the clip he was sent: old build on 8766, new on 8765), `intro_video.py`.
+* **Not done** (say so if he asks): a voice for the squid (yelps, groans: the few recordings to hand could not be judged
+  without ears), more acting between the beats, the old styles (untouched).
 
 ## PatterScript (his phone script writer: patterscript/, built into docs/)
 

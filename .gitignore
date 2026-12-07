@@ -10,3 +10,4 @@ patterscript/android/assets/
 patterscript/key/
 patterscript/android/build/
 dev/tests/voice/dnsmos/
+dev/src/intro_sound.js
