@@ -142,7 +142,7 @@ const CutUI = (() => {
     }
 
     /* ---------- Missing files: a project opened on another computer, or footage deleted from this one ---------- */
-    function missingAssets() { const c = cfg(), out = new Map(); V().allPlaced(c, look()).forEach(p => { const it = p.it; if (it.asset && !CutMedia.info(it.asset)) { const k = it.asset; if (!out.has(k)) out.set(k, { id: k, file: it.file || it.name || 'a file' }); } }); return [...out.values()]; }
+    function missingAssets() { const c = cfg(), out = new Map(); V().allPlaced(c, look()).forEach(p => { const it = p.it; if (it.asset && !CutMedia.info(it.asset) && !Sfx.keyOf(it.asset)) { const k = it.asset; if (!out.has(k)) out.set(k, { id: k, file: it.file || it.name || 'a file' }); } }); return [...out.values()]; }
     const relinkIn = H('input', { type: 'file', multiple: true, hidden: true, accept: 'video/*,audio/*,image/*,.mov,.mkv,.m4a,.flac', on: { change: async e => { const fs = [...e.target.files]; e.target.value = ''; await relink(fs, relinkWant); } } }); lib.append(relinkIn);
     let relinkWant = null;
     function relinkPick(oldId) { relinkWant = oldId || null; relinkIn.multiple = !oldId; relinkIn.click(); }
@@ -191,7 +191,7 @@ const CutUI = (() => {
       o.commit(); const c = cfg(), it = { id: V().nid('i'), kind: 'clip', mod: 'intro', name: '', cfg: src, inPt: 0, hold: 0 }; if (t == null) { c.items = c.items || []; c.items.unshift(it); } else insertMain(c, it, t);
       changed(); build(); select('C:' + it.id); o.player.seek(V().allPlaced(c, look()).find(q => q.it === it).t0); o.say('Intro added. Its episode title, pub name and the rest are on the right.'); }
     // Intro clips bring their own sound: make it if this computer has not got it yet
-    function introSounds() { if (typeof Intro === 'undefined') return; V().allPlaced(cfg(), look()).forEach(p => { const it = p.it; if (it.kind === 'clip' && it.mod === 'intro' && it.cfg && !CutMedia.info(Intro.soundId(it.cfg))) Intro.ensureSound(it.cfg).catch(() => { }); }); }
+    function introSounds() { Sfx.ensureAll(cfg()).catch(() => { }); if (typeof Intro === 'undefined') return; V().allPlaced(cfg(), look()).forEach(p => { const it = p.it; if (it.kind === 'clip' && it.mod === 'intro' && it.cfg && !CutMedia.info(Intro.soundId(it.cfg))) Intro.ensureSound(it.cfg).catch(() => { }); }); }
     function addBlock(k, row, t) { o.commit(); const c = cfg(); t = t == null ? o.player.t : t; let it;
       if (k === 'avatar') it = { id: V().nid('i'), kind: 'avatar', text: '', dur: 3 }; else if (k === 'colour') it = { id: V().nid('i'), kind: 'colour', fill: '#000000', dur: 3 }; else it = { id: V().nid('i'), kind: 'adjust', dur: 5, col: {} };
       if (k === 'adjust' || (row && row.kind === 'video' && k !== 'avatar')) { it.start = r3(t); V().placeFree(c, 'video', it, row && row.kind === 'video' ? row.T : null); } else insertMain(c, it, t);
@@ -205,43 +205,9 @@ const CutUI = (() => {
       let i; if (afterId) i = L.findIndex(x => x.it.id === afterId); else { const t = o.player.t; let best = 1e9; L.slice(0, -1).forEach((x, j) => { const d = Math.abs(x.t0 + x.d - t); if (d < best) { best = d; i = j; } }); }
       if (i == null || i < 0 || i >= L.length - 1) return; o.commit(); L[i].it.tr = { k, d: Math.min((V().TRLEN || {})[k] || (L[i].it.tr && L[i].it.tr.d) || 0.5, Math.max(0.1, V().TRMAX(L[i].it, L[i + 1].it, look()))) }; changed(); build(); select('T:' + L[i].it.id); }
 
-    /* ---------- Sound effects, made on the spot ---------- */
-    const SFX = {
-      whoosh: { label: 'Whoosh', icon: '〰', d: 0.9 }, swoosh: { label: 'Swoosh up', icon: '↗', d: 0.7 }, boom: { label: 'Boom', icon: '💥', d: 1.6 }, punch: { label: 'Punch', icon: '👊', d: 0.35 },
-      ding: { label: 'Ding', icon: '🔔', d: 1.4 }, pop: { label: 'Pop', icon: '○', d: 0.25 }, click: { label: 'Click', icon: '·', d: 0.08 }, riser: { label: 'Riser', icon: '⤴', d: 2.5 },
-      buzzer: { label: 'Wrong buzzer', icon: '✗', d: 0.8 }, ching: { label: 'Cash register', icon: '£', d: 1.0 }, glitch: { label: 'Glitch', icon: '▤', d: 0.6 }, scratch: { label: 'Record scratch', icon: '◎', d: 0.6 },
-      heart: { label: 'Heartbeat', icon: '♥', d: 1.6 }, shutter: { label: 'Camera', icon: '📷', d: 0.3 }, drop: { label: 'Bass drop', icon: '▼', d: 1.8 }, ping: { label: 'Notification', icon: '✉', d: 0.6 },
-    };
-    async function makeSfx(k) {
-      const f = SFX[k], sr = 48000, ctx = new OfflineAudioContext(2, Math.ceil(f.d * sr), sr), out = ctx.createGain(); out.connect(ctx.destination);
-      const noise = d => { const b = ctx.createBuffer(1, Math.ceil(d * sr), sr), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; const s = ctx.createBufferSource(); s.buffer = b; return s; };
-      const env = (g, pts) => { g.gain.setValueAtTime(pts[0][1], 0); pts.slice(1).forEach(([t, v]) => g.gain.linearRampToValueAtTime(v, t)); };
-      const osc = (type, f0, f1, t1) => { const o2 = ctx.createOscillator(); o2.type = type; o2.frequency.setValueAtTime(f0, 0); if (f1) o2.frequency.exponentialRampToValueAtTime(f1, t1); return o2; };
-      const chain = (src, pts, filt) => { const g = ctx.createGain(); env(g, pts); let n = src; if (filt) { n.connect(filt); n = filt; } n.connect(g); g.connect(out); src.start(0); };
-      const bp = (type, f0, f1, t1, q) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.setValueAtTime(f0, 0); if (f1) b.frequency.exponentialRampToValueAtTime(f1, t1); b.Q.value = q || 1; return b; };
-      switch (k) {
-        case 'whoosh': chain(noise(f.d), [[0, 0], [0.35, 0.9], [0.9, 0]], bp('bandpass', 300, 2500, 0.45, 1.2)); break;
-        case 'swoosh': chain(noise(f.d), [[0, 0], [0.5, 0.8], [0.7, 0]], bp('bandpass', 400, 6000, 0.6, 2)); break;
-        case 'boom': chain(osc('sine', 120, 30, 1.2), [[0, 1], [1.6, 0]]); chain(noise(0.5), [[0, 0.8], [0.4, 0]], bp('lowpass', 900, 120, 0.4)); break;
-        case 'punch': chain(osc('sine', 160, 50, 0.2), [[0, 1], [0.3, 0]]); chain(noise(0.2), [[0, 0.7], [0.08, 0]], bp('lowpass', 3000)); break;
-        case 'ding': chain(osc('sine', 1760), [[0, 0.6], [1.4, 0]]); chain(osc('sine', 2637), [[0, 0.25], [0.9, 0]]); break;
-        case 'pop': chain(osc('sine', 900, 300, 0.12), [[0, 0.9], [0.2, 0]]); break;
-        case 'click': chain(noise(0.05), [[0, 0.9], [0.03, 0]], bp('highpass', 2000)); break;
-        case 'riser': chain(noise(f.d), [[0, 0], [2.4, 0.7], [2.5, 0]], bp('bandpass', 200, 8000, 2.4, 3)); chain(osc('sawtooth', 110, 880, 2.4), [[0, 0], [2.4, 0.2], [2.5, 0]], bp('lowpass', 2000)); break;
-        case 'buzzer': chain(osc('square', 110), [[0, 0.4], [0.75, 0.4], [0.8, 0]], bp('lowpass', 1200)); chain(osc('square', 116), [[0, 0.3], [0.75, 0.3], [0.8, 0]], bp('lowpass', 1200)); break;
-        case 'ching': chain(osc('triangle', 2093), [[0, 0.5], [1, 0]]); chain(osc('triangle', 3136), [[0.05, 0], [0.06, 0.4], [1, 0]]); chain(noise(0.15), [[0, 0.6], [0.12, 0]], bp('highpass', 4000)); break;
-        case 'glitch': for (let i = 0; i < 6; i++) { const s = osc('square', 200 + Math.random() * 2000); const g = ctx.createGain(); g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0.3, i * 0.09); g.gain.setValueAtTime(0, i * 0.09 + 0.05); s.connect(g); g.connect(out); s.start(0); } break;
-        case 'scratch': chain(noise(f.d), [[0, 0.8], [0.6, 0]], bp('bandpass', 800, 3000, 0.25, 4)); break;
-        case 'heart': [0, 0.22, 0.8, 1.02].forEach(t => { const s = osc('sine', 70, 40, t + 0.15); const g = ctx.createGain(); g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2); s.connect(g); g.connect(out); s.start(0); }); break;
-        case 'shutter': chain(noise(0.3), [[0, 0.9], [0.04, 0], [0.12, 0.7], [0.2, 0]], bp('bandpass', 3500, 0, 0, 0.8)); break;
-        case 'drop': chain(osc('sine', 200, 35, 1.6), [[0, 1], [1.8, 0]]); chain(osc('sawtooth', 100, 30, 1.6), [[0, 0.3], [1.6, 0]], bp('lowpass', 400)); break;
-        case 'ping': chain(osc('sine', 1318), [[0, 0.5], [0.25, 0]]); chain(osc('sine', 1975), [[0.12, 0], [0.13, 0.5], [0.6, 0]]); break;
-      }
-      const buf = await ctx.startRendering(), L = buf.getChannelData(0), R = buf.getChannelData(1); let peak = 0; for (let i = 0; i < L.length; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
-      const kk = peak > 0 ? 0.89 / peak : 1; for (let i = 0; i < L.length; i++) { L[i] *= kk; R[i] *= kk; }
-      return new File([CutAudio.wavHeader(L.length), CutAudio.wavBlock([L, R])], f.label + '.wav', { type: 'audio/wav' });
-    }
-    async function addSfx(k, t, row) { const f = await makeSfx(k), [m] = await importFiles([f]); if (!m) return; o.commit(); const id = placeAsset(m.id, t == null ? o.player.t : t, row || null); changed(); build(); if (id) select(id); }
+    /* ---------- Sound effects: real recordings, built in (sfx.js) ---------- */
+    const SFX = Sfx.LIB;
+    async function addSfx(k, t, row) { let id = null; try { id = await Sfx.ensure(k); } catch (e) { o.say('That sound could not be added: ' + (e.message || e), true); } if (!id) return; o.commit(); const c = placeAsset(id, t == null ? o.player.t : t, row || null), f = c && V().findItem(cfg(), c); if (f) f.it.vol = -6; changed(); build(); if (c) select(c); }
 
     /* ---------- Timeline ---------- */
     const bar = H('div', { className: 'ct-bar' }), scroll = H('div', { className: 'ct-scroll', tabIndex: -1 }), inner = H('div', { className: 'ct-inner' });
@@ -778,7 +744,7 @@ const CutUI = (() => {
     function frame(t, playing) { if (!active) return; setTime(t); try { CutAudio.sync(cfg(), look(), t, playing); } catch (e) { console.warn(e); } const mt = meterEl; if (mt && mt.isConnected) { const v = CutAudio.meter(), w = Math.round(Math.min(1, v) * 50) * 2, hot = v > 0.95; if (w !== meterW) { meterW = w; mt.style.transform = 'scaleX(' + w / 100 + ')'; } if (hot !== meterHot) { meterHot = hot; mt.classList.toggle('hot', hot); } } }
     new ResizeObserver(() => { if (active && !fitted) build(); }).observe(tl);
 
-    return { replacePick, saveFrame, relinkPick, missingAssets, activate, build, setTime, frame, key, importFiles, drawLib, markSel, get active() { return active; }, splitNow, del, addMarker, freezeNow, detachNow, jump, applyTrans, applyFx, applyLook, addPatter, addBlock, placeAsset, makeSfx, paste, copySel, trimTo, I, ic, tc, short, inspTab, lookThumb, get pps() { return pps; } };
+    return { replacePick, saveFrame, relinkPick, missingAssets, activate, build, setTime, frame, key, importFiles, drawLib, markSel, get active() { return active; }, splitNow, del, addMarker, freezeNow, detachNow, jump, applyTrans, applyFx, applyLook, addPatter, addBlock, placeAsset, paste, copySel, trimTo, I, ic, tc, short, inspTab, lookThumb, get pps() { return pps; } };
   }
   return { create, tc, short };
 })();

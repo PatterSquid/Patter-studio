@@ -603,7 +603,9 @@ const Layers = (() => {
   /* Keep things in shot whatever the frame shape: anything too big for the frame shrinks to fit, and anything hanging off
      an edge slides back in. Switching between 16:9 and 9:16 then needs no fixing by hand. Things on a moving path, vehicles
      and pieces pinned to the scene are left alone, since they are meant to travel. */
-  const FIT = { text: 1, stamp: 1, image: 1, shape: 1, prop: 1 };
+  // kinds of layer that live in their own files (Titles) hand over what the editor needs to know about them here
+  let EX = {};
+  const FIT = { text: 1, stamp: 1, image: 1, shape: 1, prop: 1, title: 1, captions: 1 };
   function fitIn(L, v, W, H, u) { const out = { x: v.x * W, y: v.y * H, f: 1 }, T = TYPES[L.type]; if (!FIT[L.type] || !T || !T.box || L.pin || L.free || (L.type === 'prop' && VEH(L.kind))) return out; const K = keysOf(L); if (K && K.length > 1) return out;
     let b; try { b = T.box(L, u); } catch (e) { return out; } if (!b || !b.every(isFinite)) return out; const s = Math.abs(v.s || 1), r = (v.rot || 0) * D2R, c = Math.abs(Math.cos(r)), sn = Math.abs(Math.sin(r)), bw = (b[2] - b[0]) * s, bh = (b[3] - b[1]) * s;
     let ew = c * bw + sn * bh, eh = sn * bw + c * bh; const f = Math.min(1, W * 0.94 / Math.max(1, ew), H * 0.94 / Math.max(1, eh)); ew *= f; eh *= f; out.f = f;
@@ -611,7 +613,7 @@ const Layers = (() => {
     out.x = cl(out.x + ox, mx + ew / 2, W - mx - ew / 2) - ox; out.y = cl(out.y + oy, my + eh / 2, H - my - eh / 2) - oy; return out; }
   // rest: ignore the in and out animations, so the editor can always grab a layer even while it is popping in
   function transformOf(L, t, W, H, rest) {
-    FW = W; const v = sample(L, t), m = rest ? { dx: 0, dy: 0, sc: 1, op: 1, rot: 0, impact: -1 } : anim(L, t, W, H), u = Math.min(W, H) / 1080, fx = L.fx || 'none', fd = t - num(L.start, 0) - num(L.fxAt, 1);
+    FW = W; if (EX.width) EX.width(W); const v = sample(L, t), m = rest ? { dx: 0, dy: 0, sc: 1, op: 1, rot: 0, impact: -1 } : anim(L, t, W, H), u = Math.min(W, H) / 1080, fx = L.fx || 'none', fd = t - num(L.start, 0) - num(L.fxAt, 1);
     const F = fitIn(L, v, W, H, u);
     let x = F.x + m.dx, y = F.y + m.dy, s = v.s * F.f * m.sc, sy = m.sy || 1, sx = 1;
     if (fx === 'shake' && fd > 0) { const a = 6 * u * cl(fd / 0.3, 0, 1); x += shn(t * 31, 1) * a; y += shn(t * 27, 4) * a * 0.7; }
@@ -698,7 +700,7 @@ const Layers = (() => {
   const isL = id => typeof id === 'string' && id.startsWith('L:');
   const find = (cfg, id) => ((cfg && cfg.layers) || []).find(L => 'L:' + L.id === id);
   const newId = () => 'l' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
-  const labelOf = L => L.type === 'text' ? (String(L.text || 'Text').split('\n')[0] || 'Text') : L.type === 'stamp' ? String(L.text || 'Stamp') : L.type === 'shape' ? (SHAPES.find(s => s[0] === L.shape) || ['', 'Shape'])[1] : L.type === 'prop' ? (PROPS[L.kind] || PROPS.house).name + (L.fx && L.fx !== 'none' ? ', ' + (FX.find(f => f[0] === L.fx) || ['', ''])[1].toLowerCase() : '') : L.type === 'camera' ? 'Camera move' : L.type === 'effect' ? (EFFECTS.find(f => f[0] === L.effect) || ['', 'Effect'])[1] : 'Image';
+  const labelOf = L => EX[L.type] ? EX[L.type].label(L) : L.type === 'text' ? (String(L.text || 'Text').split('\n')[0] || 'Text') : L.type === 'stamp' ? String(L.text || 'Stamp') : L.type === 'shape' ? (SHAPES.find(s => s[0] === L.shape) || ['', 'Shape'])[1] : L.type === 'prop' ? (PROPS[L.kind] || PROPS.house).name + (L.fx && L.fx !== 'none' ? ', ' + (FX.find(f => f[0] === L.fx) || ['', ''])[1].toLowerCase() : '') : L.type === 'camera' ? 'Camera move' : L.type === 'effect' ? (EFFECTS.find(f => f[0] === L.effect) || ['', 'Effect'])[1] : 'Image';
   function add(cfg, L) { cfg.layers = cfg.layers || []; cfg.layers.push(L); return 'L:' + L.id; }
   // Saved pieces: a group of layers (with their keyframes, effects and pictures) that drops into any clip at the playhead
   function pieceOf(cfg, ids) { const Ls = ((cfg && cfg.layers) || []).filter(L => ids.includes('L:' + L.id)); if (!Ls.length) return null; const t0 = Math.min(...Ls.map(L => num(L.start, 0)));
@@ -802,6 +804,8 @@ const Layers = (() => {
       keyTimes(cfg) { const out = []; ((cfg && cfg.layers) || []).forEach(L => { const st = num(L.start, 0); (L.keys || []).forEach(k => out.push(st + k.t)); }); return out; },
       adds: [...(ie.adds || []),
         { group: 'layer', label: 'Text', title: 'Add a text layer at the playhead (T): plain text, a name title, a source tag or a subscribe reminder', choices: () => TEXT_KINDS.map(k => ({ label: k[1], key: k[0], icon: c => iconText(c, k[0]) })), fn: (cfg, t, sel, ch) => add(cfg, mkTextKind(t, ch && ch.key)) },
+        { group: 'layer', label: 'Title', title: 'Add a title: a headline, a name strap, a figure that counts up, a quote, a chapter card or points that arrive in turn', choices: () => Object.keys(Titles.KINDS).map(k => ({ label: Titles.KINDS[k].name, key: k, icon: c => Titles.icon(c, k) })), fn: (cfg, t, sel, ch) => add(cfg, Titles.make((ch && ch.key) || 'headline', t)) },
+        { group: 'layer', label: 'Captions', title: 'Captions for the whole video, written from the voice, with each word picked out as it is said', choices: () => Object.keys(Titles.CAPS).map(k => ({ label: Titles.CAPS[k].name, key: k, icon: c => Titles.icon(c, 'captions', k) })), fn: (cfg, t, sel, ch) => Titles.addCaptions(cfg, (ch && ch.key) || 'pop', t) },
         { group: 'layer', label: 'Stamp', title: 'Add a stamp that slams in', choices: () => STAMPS.map(s => ({ label: s[0], key: s[0], icon: c => iconStamp(c, s) })), fn: (cfg, t, sel, ch) => add(cfg, mkStamp(t, STAMPS.find(s => s[0] === (ch && ch.key)) || STAMPS[0])) },
         { group: 'layer', label: 'Shape', title: 'Add an arrow, circle, box, tick or spotlight', choices: () => SHAPES.map(s => ({ label: s[1], key: s[0], icon: c => iconShape(c, s[0]) })), fn: (cfg, t, sel, ch) => add(cfg, mkShape(t, (ch && ch.key) || 'circle')) },
         { group: 'layer', label: 'Prop', title: 'Add a house, bank, car, plane and more. They can catch fire, explode and collapse.', choices: () => Object.keys(PROPS).map(k => ({ label: PROPS[k].name, key: k, icon: c => iconProp(c, k) })), fn: (cfg, t, sel, ch) => { const k = (ch && ch.key) || 'house', chalk = mod.id === 'board' || mod.id === 'story' || mod.id === 'broll'; const L = mkProp(t, k, chalk ? 'chalk' : 'comic'); if (ie.view && chalk) L.pin = true; return add(cfg, L); } },
@@ -916,6 +920,7 @@ const Layers = (() => {
         grid2(field('Text colour', colSel(L.colour || '#ffffff', v => set('colour', v))), field('Banner or highlight', colSel(L.bg || '#e3302c', v => set('bg', v)))),
         grid2(field('Size', numIn(num(L.size, 110), v => set('size', v), 10, 600, 1, 'Text size')), field('Capitals', yesno(!!L.caps, v => set('caps', v)))),
         textStyles(L, changed, re));
+    } else if (EX.inspect && (L.type === 'title' || L.type === 'captions')) { kids.push(...EX.inspect(L, { set, changed, re, cfg, colSel }));
     } else if (L.type === 'stamp') {
       kids.push(grid2(field('Says', txt(L.text, v => set('text', v))), field('Colour', colSel(L.colour || '#e3302c', v => set('colour', v)))),
         grid2(field('Shape', sel(L.shape || 'rect', [['rect', 'Rubber stamp'], ['round', 'Round stamp'], ['burst', 'Comic burst']], v => set('shape', v))), field('Size', numIn(num(L.size, 130), v => set('size', v), 20, 500, 1, 'Stamp size'))));
@@ -968,5 +973,5 @@ const Layers = (() => {
       btn('Done', done)));
   }
 
-  return { RAMP_OPTS, pieceOf, insertPiece, camOf, isMeta, wrap, drawAll, setAsset, setAssets, assetsFor, assets, hooks, sample, anim, PROPS, TYPES, FX, strip, screenShake, mkText, mkProp, mkStamp, mkShape, add, layersEnd, importImage, iconProp };
+  return { set ext(v) { EX = v || {}; }, get ext() { return EX; }, RAMP_OPTS, pieceOf, insertPiece, camOf, isMeta, wrap, drawAll, setAsset, setAssets, assetsFor, assets, hooks, sample, anim, PROPS, TYPES, FX, strip, screenShake, mkText, mkProp, mkStamp, mkShape, add, layersEnd, importImage, iconProp };
 })();

@@ -11,3 +11,4 @@ patterscript/key/
 patterscript/android/build/
 dev/tests/voice/dnsmos/
 dev/src/intro_sound.js
+dev/src/sfx_lib.js

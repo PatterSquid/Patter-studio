@@ -269,8 +269,8 @@
     const gSel = ed.select; ed.select = (id, q) => { gSel(id, q); if (cutUI.active) cutUI.markSel(); };
     // Export from the Video tab goes through the editor's own exporter (sound, footage, every frame exact)
   }
-  Object.assign(Layers.hooks, {
-    time: () => player.t, selKey: () => ed.selKey,
+  Object.assign(Layers.hooks, { claude: () => openClaude(),
+    time: () => player.t, selKey: () => ed.selKey, say: (m, bad) => say(m, bad), look: () => state.look, tabCfg: k => state.cfg[k] || (MODULES[k] && MODULES[k].defaults()),
     seek: (t, ki) => { player.pause(); player.seek(t); ed.selKey = ki; ed.setTime(t); buildInspector(); },
     addAsset: (id, url) => { state.assets[id] = url; save(); },
     // A picture arriving (after opening a project) can change what the panel shows, and the smooth preview must redraw
@@ -343,7 +343,7 @@
   function applyState(s, msg) {
     state = pruneAssets(adopt(s)); if (!MODULES[state.module]) state.module = state.module === 'board' ? 'story' : 'charts'; fillDefaults(); Layers.setAssets(state.assets);
     drawTabs(); syncLook(); layoutPreview(); updateExportLabel(); hist = []; fut = []; lastSnap = null; commit(); if (ed) { ed.select(null); ed.resetZoom(); } player.setLoop(null); syncLoopBtn(); pq.value = state.pq || 'normal'; player.setMode(pq.value);
-    refreshAll(); $('rangeOn').checked = !!state.rangeOn && !!getRange(); drawName(); save(); begin(); if (msg) say(msg);
+    refreshAll(); $('rangeOn').checked = !!state.rangeOn && !!getRange(); drawName(); save(); begin(); if (msg) say(msg); findMine().catch(e => console.warn(e));
   }
   function drawName() { $('projName').textContent = state.name || 'Untitled clip'; document.title = (state.name ? state.name + ' · ' : '') + 'Patter Studio'; }
   drawName();
@@ -473,6 +473,31 @@
   $('libBtn').addEventListener('click', openLibrary); $('histBtn').addEventListener('click', openHistory); $('keysBtn').addEventListener('click', openShortcuts);
   /* ---------- Packs and app updates ---------- */
   const L = () => window.PatterLauncher || null;
+  /* ---------- Editing with Claude (claude.js) ---------- */
+  // Puts an edit on the timeline: a whole sheet, or changes to what is there. One step of undo takes it all back.
+  async function applyEdit(text) {
+    const r = await PatterClaude.apply(text, state.cfg.video || (state.cfg.video = MODULES.video.defaults()), state.look); player.pause(); commit();
+    if (r.me) await readyMe(r); state.cfg.video = r.cfg; if (r.look.format !== state.look.format || r.look.scheme !== state.look.scheme) { state.look.format = r.look.format; state.look.scheme = r.look.scheme; syncLook(); layoutPreview(); }
+    if (state.module !== 'video') document.querySelector('#tabs button[data-mod=video]').click(); await Sfx.ensureAll(r.cfg).catch(() => null); commit(); ed.select(null); ed.build(); refreshAll(); player.seek(0); save();
+    return Object.assign(r, { found: PatterClaude.check(r.cfg, state.look, r.words) }); }
+  // The parts with him in: his character says the voice the video is cut to, in his studio (unless he uses an avatar video)
+  async function readyMe(r) {
+    const c = state.cfg.char || (state.cfg.char = MODULES.char.defaults()), st = r.cfg.studio || Video.hooks.studio(); if (!c.puppet) { const L = await Puppet.list(); if (L.length) c.puppet = L[L.length - 1].id; }
+    if (!st.avatar || st.avatar.kind === 'char') { if (c.voice !== r.me.voice) { c.voice = r.me.voice; c.voiceName = (CutMedia.info(r.me.voice) || {}).name || ''; c.script = r.me.script; } if (!st.avatar && c.puppet) st.avatar = { x: 0.5, y: 0.5, h: 1, inPt: 0, grade: 0.6, warm: 0.5, cool: 0.45, shadow: 0.5, kind: 'char', name: 'My character' }; if (c.puppet) await Character.prepare(c).catch(() => null); } }
+  // A project made by Claude names his files; the ones already on this computer are found by name, his puppet and voice too
+  async function findMine() {
+    const v = state.cfg.video, c = state.cfg.char; let n = 0; await CutMedia.loadAll().catch(() => null); const by = name => name && CutMedia.list().find(m => !m.builtin && m.name.toLowerCase() === String(name).toLowerCase());
+    if (v) Video.allPlaced(v, state.look).forEach(p => { const it = p.it; if (it.asset && !CutMedia.info(it.asset) && !Sfx.keyOf(it.asset)) { const m = by(it.file || it.name); if (m) { it.asset = m.id; n++; v.bin = v.bin || []; if (!v.bin.includes(m.id)) v.bin.push(m.id); } } });
+    if (c && c.voice && !CutMedia.info(c.voice)) { const m = by(c.voiceName); if (m) { c.voice = m.id; n++; } } const st = (v && v.studio) || state.cfg.studio;
+    if (c && st && st.avatar && st.avatar.kind === 'char') { const L = await Puppet.list(); if (L.length && !L.some(p => p.id === c.puppet)) { c.puppet = L[L.length - 1].id; n++; } }
+    if (n) { commit(); ed.build(); refreshAll(); save(); } return n; }
+  function openClaude(note, bad) {
+    const wish = H('textarea', { rows: 2, placeholder: 'What you want, for example: cut my voiceover into a full video, with captions', 'aria-label': 'What you want' }), edit = H('textarea', { rows: 7, placeholder: 'Paste what Claude sent back here', 'aria-label': 'The edit from Claude', spellcheck: false }), msg = H('div', { className: 'cl-msg' + (bad ? ' bad' : ''), 'aria-live': 'polite' }, ...[].concat(note || [])); wish.value = openClaude.wish || ''; wish.addEventListener('input', () => { openClaude.wish = wish.value; });
+    const copyB = UI.btn('1. Copy the video for Claude', async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Reading the video…'; let text = ''; try { text = await PatterClaude.brief(state.cfg.video, state.look, wish.value.trim()); await navigator.clipboard.writeText(text); b.textContent = 'Copied: paste it to Claude'; } catch (er) { if (text) { edit.value = text; edit.select(); b.textContent = 'Copy the text in the box below'; } else { b.textContent = '1. Copy the video for Claude'; msg.textContent = er.message || String(er); msg.classList.add('bad'); } } b.disabled = false; });
+    const put = UI.btn('2. Put the edit on the timeline', async e => { const b = e.currentTarget; if (!edit.value.trim()) { msg.textContent = 'Paste what Claude sent first.'; return; } b.disabled = true; b.textContent = 'Cutting…'; try { const r = await applyEdit(edit.value), list = [...r.notes.map(x => x), ...r.found.filter(x => x.level !== 'look').map(x => fmtT(x.t) + '  ' + x.what)]; openClaude([H('p', { textContent: 'Done: ' + fmtT(r.length) + ' long, ' + r.cfg.items.length + ' shots. Undo takes it back.' }), list.length ? H('ul', {}, ...list.slice(0, 14).map(x => H('li', { textContent: x }))) : '', list.length ? UI.btn('Copy these for Claude', async ev => { try { await navigator.clipboard.writeText('Your edit is on the timeline. These came up:\n' + list.join('\n') + '\n\nSend the changes as { "changes": [...] }, or the whole edit again.\n\n' + await PatterClaude.brief(state.cfg.video, state.look, '')); ev.target.textContent = 'Copied'; } catch (x) { } }) : '']); } catch (er) { msg.textContent = er.message || String(er); msg.classList.add('bad'); b.disabled = false; b.textContent = '2. Put the edit on the timeline'; } });
+    openDlg('Edit with Claude', H('p', { className: 'hint', textContent: 'Add your voiceover and any footage first. Then copy the video for Claude, paste it into a chat, and paste back what it sends. It cuts to your words, and everything it makes is ordinary clips you can change.' }), wish, H('div', { className: 'btnrow' }, copyB), edit, H('div', { className: 'btnrow' }, put), msg); }
+  const fmtT = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+  window.PatterApp = { state: () => state, applyEdit, findMine, openClaude, adopt: s => applyState(s), project: () => pruneAssets(JSON.parse(JSON.stringify(state))) };
   async function openPacks(note) {
     const list = typeof Packs !== 'undefined' ? Packs.list() : [], KN = { places: ['place', 'places'], props: ['prop', 'props'], hats: ['hat or mask', 'hats and masks'], actions: ['move', 'moves'], setpieces: ['set piece', 'set pieces'] };
     const status = H('p', { className: 'hint', textContent: note || (Packs.lastCheck ? 'Last checked for new packs ' + ago(Packs.lastCheck) + '.' : Packs.lastError || 'New packs are fetched from GitHub each time Patter Studio opens.') });

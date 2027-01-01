@@ -881,3 +881,6 @@ body.gfx .transport,body.anim .transport{gap:12px}
 .ck-hl.on{color:#f7c531}
 .card.ck-old{border-color:#6b5220;background:#2a2110}
 @media (prefers-reduced-motion:reduce){.ck-pop{animation:none}}
+/* Edit with Claude */
+.dlg textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.cl-msg { font-size: 13px; line-height: 1.45; } .cl-msg.bad { color: #ff9c8a; } .cl-msg ul { margin: 6px 0; padding-left: 18px; } .cl-msg li { margin: 3px 0; }

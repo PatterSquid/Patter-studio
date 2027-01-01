@@ -57,6 +57,7 @@ const CutExport = (() => {
     const step = (k) => { const now = performance.now(); R.steps.push([k, now - (R.last || R.t)]); R.last = now; };
     if (document.fonts) await document.fonts.ready;
     if (typeof PatterIntro !== 'undefined' && (cfg.items || []).some(it => it && it.kind === 'intro')) { await PatterIntro.ready(); await PatterIntro.ensureSound().catch(() => null); }
+    if (typeof Sfx !== 'undefined') await Sfx.ensureAll(cfg).catch(() => null);
     if (typeof Intro !== 'undefined') { const tabIntros = [...(cfg.items || []), ...(cfg.tracks || []).flatMap(T => (T && T.items) || [])].filter(it => it && it.kind === 'clip' && it.mod === 'intro' && it.cfg); if (tabIntros.length) { await Intro.ready(); for (const it of tabIntros) await Intro.ensureSound(it.cfg).catch(() => null); } }
     if (typeof Character !== 'undefined') for (const it of [...(cfg.items || []), ...(cfg.tracks || []).flatMap(T => (T && T.items) || [])]) if (it && it.kind === 'clip' && it.mod === 'char' && it.cfg) await Character.prepare(it.cfg).catch(() => null);
     if (typeof Studio !== 'undefined' && Studio.prepare) await Studio.prepare(cfg.studio || (Studio.hooks.cfg && Studio.hooks.cfg())).catch(() => null);

@@ -1,0 +1,293 @@
+{
+ "whoosh": {
+  "label": "Whoosh",
+  "icon": "〰",
+  "d": 0.73,
+  "hit": 0.05,
+  "src": [
+   "Micro Pack - Organic Wooshes/Classic Swish 1.wav",
+   "Micro Pack - Organic Wooshes/Gentle Swish.wav"
+  ]
+ },
+ "swoosh": {
+  "label": "Quick swish",
+  "icon": "↗",
+  "d": 0.64,
+  "hit": 0.05,
+  "src": [
+   "Micro Pack - Organic Wooshes/Swish 3.wav"
+  ]
+ },
+ "whoomp": {
+  "label": "Heavy whoosh",
+  "icon": "≋",
+  "d": 1.02,
+  "hit": 0.26,
+  "src": [
+   "Micro Pack - Organic Wooshes/Classic Swish 2.wav",
+   "Micro Pack - Organic Wooshes/Combo 1.wav"
+  ]
+ },
+ "boom": {
+  "label": "Boom",
+  "icon": "💥",
+  "d": 1.51,
+  "hit": 0.03,
+  "src": [
+   "100-CC0-SFX/explosion.ogg",
+   "kenney_impactsounds/Audio/impactSoft_heavy_002.ogg"
+  ]
+ },
+ "hit": {
+  "label": "Title hit",
+  "icon": "▮",
+  "d": 0.71,
+  "hit": 0.04,
+  "src": [
+   "kenney_impactsounds/Audio/impactPlank_medium_001.ogg",
+   "kenney_impactsounds/Audio/impactSoft_heavy_000.ogg"
+  ]
+ },
+ "punch": {
+  "label": "Punch",
+  "icon": "👊",
+  "d": 0.35,
+  "hit": 0.05,
+  "src": [
+   "kenney_impactsounds/Audio/impactPunch_heavy_001.ogg"
+  ]
+ },
+ "slap": {
+  "label": "Slap",
+  "icon": "✋",
+  "d": 0.13,
+  "hit": 0.01,
+  "src": [
+   "Micro Pack - CaptSubtle - Melon/Slap the Melon 2.wav"
+  ]
+ },
+ "stamp": {
+  "label": "Stamp",
+  "icon": "▣",
+  "d": 0.24,
+  "hit": 0.01,
+  "src": [
+   "bb - Books, Paper, Writing (Jan 2021)/Hardcover Tap 2.wav",
+   "kenney_impactsounds/Audio/impactWood_heavy_001.ogg"
+  ]
+ },
+ "ding": {
+  "label": "Ding",
+  "icon": "🔔",
+  "d": 0.97,
+  "hit": 0.03,
+  "src": [
+   "kenney_impactsounds/Audio/impactBell_heavy_001.ogg"
+  ]
+ },
+ "pop": {
+  "label": "Pop",
+  "icon": "○",
+  "d": 0.08,
+  "hit": 0.01,
+  "src": [
+   "100-CC0-SFX/plop_01.ogg"
+  ]
+ },
+ "click": {
+  "label": "Click",
+  "icon": "·",
+  "d": 0.16,
+  "hit": 0.02,
+  "src": [
+   "bb - Books, Paper, Writing (Jan 2021)/Mech Pencil Click 1.wav"
+  ]
+ },
+ "type": {
+  "label": "Typing",
+  "icon": "⌨",
+  "d": 2.0,
+  "hit": 0.88,
+  "src": [
+   "bb - Keyboard Sounds (Mar 2021)/Keyboard - Typing 1.wav"
+  ]
+ },
+ "pen": {
+  "label": "Marker pen",
+  "icon": "✎",
+  "d": 0.69,
+  "hit": 0.1,
+  "src": [
+   "bb - Books, Paper, Writing (Jan 2021)/Thicc Tip Lines 1.wav"
+  ]
+ },
+ "paper": {
+  "label": "Paper",
+  "icon": "▤",
+  "d": 2.85,
+  "hit": 1.36,
+  "src": [
+   "bb - Books, Paper, Writing (Jan 2021)/Page Turn 1.wav"
+  ]
+ },
+ "rip": {
+  "label": "Cut paper",
+  "icon": "✂",
+  "d": 1.85,
+  "hit": 1.01,
+  "src": [
+   "Micro Pack - Paper Cutter/Cut Paper 3.wav"
+  ]
+ },
+ "ching": {
+  "label": "Money",
+  "icon": "£",
+  "d": 1.11,
+  "hit": 0.07,
+  "src": [
+   "100-CC0-SFX/bell_01.ogg",
+   "bb - Books, Paper, Writing (Jan 2021)/Hardcover Tap 1.wav",
+   "kenney_rpgaudio/Audio/handleCoins2.ogg"
+  ]
+ },
+ "shutter": {
+  "label": "Camera",
+  "icon": "📷",
+  "d": 0.24,
+  "hit": 0.02,
+  "src": [
+   "100-cc0-sfx-2/sfx100v2_switch_01.ogg",
+   "bb - Books, Paper, Writing (Jan 2021)/Mech Pencil Click 2.wav",
+   "bb - Books, Paper, Writing (Jan 2021)/Pen Cap Clicks 1.wav"
+  ]
+ },
+ "scratch": {
+  "label": "Record scratch",
+  "icon": "◎",
+  "d": 1.0,
+  "hit": 0.39,
+  "src": [
+   "Micro Pack - Record Fuzzies/Needle Breaker.wav"
+  ]
+ },
+ "glitch": {
+  "label": "Glitch",
+  "icon": "▥",
+  "d": 0.23,
+  "hit": 0.01,
+  "src": [
+   "kenney_interfacesounds/Audio/glitch_001.ogg",
+   "kenney_interfacesounds/Audio/glitch_003.ogg",
+   "kenney_interfacesounds/Audio/glitch_004.ogg"
+  ]
+ },
+ "buzzer": {
+  "label": "Wrong",
+  "icon": "✗",
+  "d": 0.55,
+  "hit": 0.17,
+  "src": [
+   "kenney_interfacesounds/Audio/error_006.ogg"
+  ]
+ },
+ "right": {
+  "label": "Right",
+  "icon": "✓",
+  "d": 0.53,
+  "hit": 0.02,
+  "src": [
+   "kenney_interfacesounds/Audio/confirmation_002.ogg"
+  ]
+ },
+ "riser": {
+  "label": "Riser",
+  "icon": "⤴",
+  "d": 2.36,
+  "hit": 2.31,
+  "src": [
+   "100-CC0-SFX/gong_01.ogg"
+  ]
+ },
+ "gong": {
+  "label": "Gong",
+  "icon": "◍",
+  "d": 2.12,
+  "hit": 0.06,
+  "src": [
+   "100-CC0-SFX/gong_01.ogg"
+  ]
+ },
+ "drop": {
+  "label": "Bass drop",
+  "icon": "▼",
+  "d": 1.9,
+  "hit": 0.04,
+  "src": [
+   "kenney_impactsounds/Audio/impactSoft_heavy_004.ogg"
+  ]
+ },
+ "heart": {
+  "label": "Heartbeat",
+  "icon": "♥",
+  "d": 1.51,
+  "hit": 0.87,
+  "src": [
+   "kenney_impactsounds/Audio/impactSoft_heavy_000.ogg",
+   "kenney_impactsounds/Audio/impactSoft_medium_001.ogg"
+  ]
+ },
+ "boing": {
+  "label": "Boing",
+  "icon": "➰",
+  "d": 0.56,
+  "hit": 0.05,
+  "src": [
+   "100-CC0-SFX/spring_05.ogg"
+  ]
+ },
+ "whistle": {
+  "label": "Slide whistle",
+  "icon": "⌒",
+  "d": 0.84,
+  "hit": 0.44,
+  "src": [
+   "bb - Slide Whistle (Aug 2021)/Fast Rise Fall.wav"
+  ]
+ },
+ "glass": {
+  "label": "Glass smash",
+  "icon": "✶",
+  "d": 0.33,
+  "hit": 0.05,
+  "src": [
+   "100-cc0-sfx-2/sfx100v2_glass_06.ogg"
+  ]
+ },
+ "clap": {
+  "label": "Applause",
+  "icon": "👏",
+  "d": 3.52,
+  "hit": 0.1,
+  "src": [
+   "esc50/clapping/5-221567-A-22.wav"
+  ]
+ },
+ "gasp": {
+  "label": "Gasp",
+  "icon": "!",
+  "d": 1.52,
+  "hit": 0.65,
+  "src": [
+   "warfork-cc0/sounds/players/male/gasp.ogg"
+  ]
+ },
+ "ping": {
+  "label": "Message",
+  "icon": "✉",
+  "d": 0.33,
+  "hit": 0.07,
+  "src": [
+   "kenney_interfacesounds/Audio/question_003.ogg"
+  ]
+ }
+}
