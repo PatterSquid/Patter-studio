@@ -30,7 +30,7 @@
   }
   function defaults() {
     const A = (who, k, start, dur, o = {}) => Object.assign({ id: 'a' + Math.round(start * 100) + k + who, who, k, start, dur }, o);
-    return { board: 'green', frame: true, camera: 'gentle',
+    return { board: 'green', frame: true, camera: 'film',
       cast: [{ id: 'abdi', name: 'Abdi', sex: 'man', colour: 'blue', dress: 'robe', beard: true }, { id: 'amina', name: 'Amina', sex: 'woman', colour: 'green', dress: 'robe' }, { id: 'officer', name: 'Officer', sex: 'woman', colour: 'white', dress: 'suit' }, { id: 'davie', name: 'Davie', sex: 'man', colour: 'yellow', dress: '', hair: 'short' }],
       scenes: [
         { id: 's1', type: 'scene', region: 'africa', era: '1800s', place: 'outdoors', weather: 'sunny', label: 'Mogadishu', people: [{ pid: 'abdi', start: 'off left', holding: 'suitcase' }, { pid: 'amina', start: 'right', holding: '' }],
@@ -81,7 +81,11 @@
       else if (tall) { const f = tallFrame(o, lt), vis = cl(f.x1 - f.x0 + 140, WW / 2.2, WW), ws1 = W / vis, visH = H / ws1; z = ws1 / k; cx = cl((f.x0 + f.x1) / 2, vis / 2, WW - vis / 2);
         // The floor sits about 70% of the way down, unless the top of what is in shot would be cut off
         cy = FL - 0.2 * visH; if ((f.top - cy) * ws1 + H / 2 < 0.08 * H) cy = f.top + 0.42 * visH; if (typeof document !== 'undefined') tallHold = { o, W, z, cx, cy }; }
-      if (cfg.camera !== 'fixed') o.sc.people.forEach(pe => { const a = sim[pe.pid] && sim[pe.pid].active; if (a && TALK.includes(a.a.k)) { const q = Math.sin(a.p * Math.PI); z *= 1 + 0.03 * q; if (!tall) { cx = lerp(WW / 2, sim[pe.pid].x, 0.2 * q); cy = lerp(WH / 2, WH * 0.53, q); } } });
+      /* "Films it" (the camera for new stories): the place is established in a wide shot, then the camera goes in on whoever is
+         doing something and holds both people when it passes from one to the other, and it is wide again before the scene ends.
+         A scene framed by hand keeps his framing. */
+      if (!tall && cfg.camera === 'film' && !(o.sc.zoom && o.sc.zoom.z > 1.001) && o.d > 4.2) { const q = io(cl((lt - 1.9) / 1.5, 0, 1)) * (1 - io(cl((lt - o.d + 1.5) / 1.4, 0, 1))); if (q > 0.0005) { const f = tallFrame(o, lt), vis = cl(Math.max(f.x1 - f.x0 + 380, (f.bot - f.top + 150) * W / H), WW / 1.62, WW), visH = vis * H / W; z = Math.exp(Math.log(WW / vis) * q); const v2 = WW / z * H / W; cx = lerp(WW / 2, (f.x0 + f.x1) / 2, q); let y = FL - 0.33 * visH; if (f.top - 50 < y - visH / 2) y = f.top - 50 + visH / 2; cy = lerp(WH / 2, y, q); } }
+      if (cfg.camera !== 'fixed') o.sc.people.forEach(pe => { const a = sim[pe.pid] && sim[pe.pid].active; if (a && TALK.includes(a.a.k)) { const q = Math.sin(a.p * Math.PI); z *= 1 + 0.03 * q; if (!tall && cfg.camera !== 'film') { cx = lerp(WW / 2, sim[pe.pid].x, 0.2 * q); cy = lerp(WH / 2, WH * 0.53, q); } } });
     }
     // The scene's own framing (zoomed and panned on the preview), then any close up on a person
     if (o && o.sc.type !== 'travel') { const zm = o.sc.zoom; if (zm && zm.z > 1.001) { z *= zm.z; if (tall) cy = lerp(cy, zm.y, 0.5); else { cx = zm.x; cy = zm.y; } }
@@ -89,6 +93,7 @@
         z = lerp(z, Math.max(z, 1) * 1.8 / Math.max(0.6, sz * 0.9 + 0.1), q); cx = lerp(cx, st.x, q); cy = lerp(cy, FL - 0.5 * S * sz, q); });
       const ws0 = k * z, hw = W / 2 / ws0, hh = H / 2 / ws0; if (hw < WW / 2) cx = cl(cx, hw, WW - hw); if (hh < WH / 2) cy = cl(cy, hh, WH - hh); }
     if (H > W && o && o.sc.type === 'travel') { const kt = W / WW * 1.5, ws2 = kt; const cx2 = cl(lerp(400, 1520, io(cl((lt / Math.max(0.1, o.d) - 0.15) / 0.7, 0, 1))), W / kt / 2, WW - W / kt / 2), cy2 = 520; return { ws: ws2, cx: cx2, cy: cy2, k: kt, x0: cx2 - W / 2 / ws2, x1: cx2 + W / 2 / ws2, y0: cy2 - H / 2 / ws2, y1: cy2 + H / 2 / ws2 }; }
+    if (o && o.sc.type === 'travel' && H <= W) { const u = cl(lt / Math.max(0.1, o.d), 0, 1); z = 1.3 + 0.06 * u; cy = 478; }   // the trip fills the board (it sat small in the middle of it)
     const ws = k * z; return { ws, cx, cy, k, x0: cx - W / 2 / ws, x1: cx + W / 2 / ws, y0: cy - H / 2 / ws, y1: cy + H / 2 / ws };
   }
   // Static chalk for a scene, drawn once into its own picture at the size it is shown

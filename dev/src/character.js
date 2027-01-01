@@ -230,7 +230,7 @@ const Character = (() => {
     // his pitch as -1 to 1 across his own range, for the head to ride on
     { const st = pros && pros.heard ? pros.st : null, mid = pros ? (pros.lo + pros.hi) / 2 : 0, half = pros ? Math.max(1.5, (pros.hi - pros.lo) / 2) : 1; p.f0n = t => { if (!st) return 0; const i = Math.round(t * pros.fps); return i < 0 || i >= st.length ? 0 : cl((st[i] - mid) / half, -1, 1); }; }
     const phrases = []; { const n2 = Math.ceil(dur * fps); let on = null, quiet = 0; for (let i = 0; i < n2; i++) { const t = i / fps, sp = (env[i] || 0) > 0.12; if (sp) { if (!on) on = [t, t]; on[1] = t; quiet = 0; } else if (on) { quiet += 1 / fps; if (quiet > 0.2) { phrases.push(on); on = null; } } } if (on) phrases.push(on); }
-    p.phrases = phrases.map(([a, b]) => ({ a, b, tilt: (R() - 0.5) * 0.05, x: (R() - 0.5) * 0.05, y: (R() - 0.3) * 0.02 }));
+    p.phrases = phrases.map(([a, b]) => ({ a, b, tilt: (R() - 0.5) * 0.078, x: (R() - 0.5) * 0.07, y: (R() - 0.3) * 0.02 }));
     // nods on the accents: the words that stand out (pitch, loudness and length together); the stronger the bigger
     const nods = [];
     if (pros && pros.accents.length) pros.accents.forEach(ac => { if (ac.s < 0.5 || (nods.length && ac.t - nods[nods.length - 1].t < 0.4)) return; nods.push({ t: ac.t, a: cl(0.14 + Math.pow((ac.s - 0.5) / 0.5, 1.4) * 0.95, 0.14, 1), s: R() < 0.5 ? -1 : 1, w: ac.w }); });
@@ -480,8 +480,29 @@ const Character = (() => {
     // no face lifts both brows the same: one leads (his left, more often than not), by a different amount each time
     raises.forEach(q => { if (!q.one) q.as = (R() - 0.36) * 0.56; });
     raises.sort((x, y) => x.a - y.a);
+    planStance(cfg, A, p, busy, dur);
     let pos = 0; pros.ips.forEach((P, i) => { const prev = pros.ips[i - 1]; if (!prev || !prev.sent || prev.gap < 0.55 || P.b - P.a < 1.2 || P.a < 2) return; if (shifts.length && P.a - shifts[shifts.length - 1].t < 6) return; let nx = pos; while (nx === pos) nx = [-1, 0, 1][Math.floor(R() * 3)]; shifts.push({ t: P.a - 0.5, from: pos, x: nx }); pos = nx; });
   }
+  /* His whole body acts (January 2027). Hands, head and face were busy on top of a torso that kept one outline from the first
+     word to the last, which is what still read as a cut out. Now he holds himself differently from thought to thought, as
+     people do: into the camera for the line he means, a question or a swear; back from it, chin up, when he cannot believe
+     it or has made his point; over onto one elbow for an aside. Held for a whole thought, never fidgeting: a change takes the
+     better part of a second, comes at a breath, and there are at least two seconds between changes. k how much bigger he
+     gets (nearer the camera), x and r a slide and a tilt (head heights, radians), c the chin. Its hands stay planted on the
+     desk (Puppet.draw). Its own chance, so the rest of the performance is what it was. */
+  const STANCE = { home: { k: 0, x: 0, r: 0, c: 0 }, in: { k: 0.052, x: 0.018, r: 0.008, c: 0.012 }, back: { k: -0.036, x: 0.035, r: 0.02, c: -0.024 }, side: { k: 0.01, x: 0.075, r: 0.027, c: 0 } };
+  function planStance(cfg, A, p, busy, dur) {
+    const pros = p.pros, sem = p.sem, R = rng(hash('stance' + Math.round(dur * 10) + ':' + (cfg.seed || 0))), out = []; p.stance = out; if (!pros || !pros.ips.length || cfg.body === 'still') return;
+    let last = -9, was = 'home', dir = R() < 0.5 ? -1 : 1, quiet = 0; const K = cfg.hands === 'calm' ? 0.75 : cfg.hands === 'animated' ? 1.35 : 1.12;
+    const go = (t, n, a) => { if (n === was && n !== 'side') return; if (n !== 'home') dir = -dir; const S = STANCE[n]; out.push({ t: Math.max(0, t), n, k: S.k * a * K, x: S.x * a * K * dir, r: S.r * a * K * dir, c: S.c * a * K }); was = n; last = t; quiet = 0; };
+    pros.ips.forEach((P, i) => { const t = P.a - 0.28, prev = pros.ips[i - 1], gap = prev ? P.a - prev.b : 9, cls = P.u.flatMap(j => (sem && sem.cls[j]) || []), sent = sem && sem.sents.find(S => P.u[0] >= S.a && P.u[0] <= S.b), hot = P.arousal > 0.6 || cls.includes('swear') || P.ex, ask = P.q || (sent && sent.q), no = cls.includes('neg') || (sent && sent.doubt);
+      if (t - last < 2 || P.a < 0.6) return; if (busy(t, P.b)) { if (was !== 'home') go(t, 'home', 1); return; }
+      if (hot && was !== 'in') return go(t, 'in', 0.75 + 0.45 * cl((P.arousal - 0.5) / 0.4, 0, 1)); if (ask && was !== 'in' && R() < 0.75) return go(t, 'in', 0.75);
+      if (no && was !== 'back' && R() < 0.7) return go(t, 'back', 0.9);
+      if (gap > 0.45 || P.b - P.a > 1.8) { const r = R(); if (was === 'in' && !hot) return go(t, r < 0.5 ? 'back' : 'home', 0.8); if (was !== 'home' && t - last > 4) return go(t, r < 0.4 ? 'home' : r < 0.75 ? 'side' : 'back', 0.85); if (was === 'home' && t - last > 2.6) return go(t, r < 0.5 ? 'side' : r < 0.75 ? 'back' : 'in', 0.8); } });
+    const z = pros.ips[pros.ips.length - 1]; if (was !== 'home' && dur - z.b > 0.9) go(z.b + 0.25, 'home', 1);
+  }
+  const stanceAt = (p, t) => { const L = p.stance; if (!L || !L.length || t < L[0].t) return STANCE.home; let a = STANCE.home, b = L[0]; for (let i = 0; i < L.length && L[i].t <= t; i++) { a = i ? L[i - 1] : STANCE.home; b = L[i]; } const w = sm((t - b.t) / 0.62), m = k => a[k] + (b[k] - a[k]) * w; return { k: m('k'), x: m('x'), r: m('r'), c: m('c') }; };
   /* The eyes: where he looks and when he blinks. */
   function planEyes(cfg, A, p, moves, R, dur) {
     const pros = p.pros, sem = p.sem, gl = [], bias = R() < 0.5 ? -1 : 1, ips = pros && pros.ips.length ? pros.ips : p.phrases.map((q, i, a) => ({ a: q.a, b: q.b, u: [], sent: true, gap: a[i + 1] ? a[i + 1].a - q.b : 9 }));
@@ -535,8 +556,9 @@ const Character = (() => {
     let sx = 0; { const S = p.shifts; let k = -1; for (let i = 0; i < S.length; i++) { if (S[i].t <= t) k = i; else break; } if (k >= 0) { const q = S[k], w = sm((t - q.t) / 0.9); sx = q.from + (q.x - q.from) * w; } }
     /* Nothing moves alone: the trunk carries a share of where the head leans and tilts (its springs are slow, so the
        quick part, the nods, stays in the neck and the slow part moves the whole of him: Hadar and others 1983). */
-    pose.sit = [sx * 0.013 * hh + hx * 0.24, sx * 0.007 + hr * 0.16, 1]; hr -= sx * 0.006;
-    pose.head = [hx, hy, hr, lean];
+    const SC = stanceAt(p, t); hy += SC.c * hh; hx += SC.x * 0.35 * hh;
+    pose.sit = [sx * 0.013 * hh + hx * 0.24 + SC.x * hh, sx * 0.007 + hr * 0.16 + SC.r, 1 + SC.k]; hr -= sx * 0.006 + SC.r * 0.62;   // the head stays nearer level than the shoulders
+    pose.head = [hx, hy, hr, lean + Math.max(-0.02, SC.k * 0.45)];
     // eyebrows: the emotion, a quick raise on the strongest accents, up through a question (down for a why or a what)
     let lift = 0, liftL = 0, liftR = 0; const damp = 1 - 0.6 * cl((em.L[1] - 0.1) / 0.2, 0, 1);
     if (p.pros) { for (const q of ix.raises(t)) { const w = easeWin(t, q.a, q.b, 0.17, 0.28); if (w <= 0) continue; const v = -q.v * w * Math.min(1.3, 0.6 + 0.4 * G) * (q.v > 0 ? damp : 1); if (q.one === 'L') liftL += v; else if (q.one === 'R') liftR += v; else { lift += v; if (q.as) { liftL += v * q.as; liftR -= v * q.as; } } } lift += -sm(cl((p.slow(t) - 0.4) / 0.45, 0, 1)) * 0.1 * Math.min(1.4, G) * damp; }
@@ -638,7 +660,7 @@ const Character = (() => {
      turn trails its travel, nothing starts or stops dead (minimum jerk like movement: Flash and Hogan 1985). Each
      channel is then slid back by its spring's delay, so a stroke still lands on its syllable. */
   const OPEN = { Aa: 1, Uh: 0.6, Oh: 0.62, L: 0.5, Ee: 0.34, D: 0.3, R: 0.28, 'W-Oo': 0.3, S: 0.16, F: 0.1, M: 0, Neutral: 0 };   // how far each mouth shape lets the jaw down
-  const SPR = { ld: [26, 0.85], jw: [36, 0.8], gz: [9.5, 0.85], hx: [17, 0.8], hy: [19, 0.72], hr: [16, 0.74], hl: [12, 0.9], sx: [7, 0.9], sr: [7, 0.9], bLy: [22, 0.68], bRy: [22, 0.68], bLr: [26, 0.7], bRr: [26, 0.7], bLx: [26, 0.8], bRx: [26, 0.8], aLx: [20, 0.66], aLy: [22, 0.62], aLr: [14, 0.55], aRx: [20, 0.66], aRy: [22, 0.62], aRr: [14, 0.55] };
+  const SPR = { ld: [26, 0.85], jw: [36, 0.8], gz: [9.5, 0.85], hx: [17, 0.8], hy: [19, 0.72], hr: [16, 0.74], hl: [12, 0.9], sx: [7, 0.9], sr: [7, 0.9], sk: [7.5, 0.82], bLy: [22, 0.68], bRy: [22, 0.68], bLr: [26, 0.7], bRr: [26, 0.7], bLx: [26, 0.8], bRx: [26, 0.8], aLx: [20, 0.66], aLy: [22, 0.62], aLr: [14, 0.55], aRx: [20, 0.66], aRy: [22, 0.62], aRr: [14, 0.55] };
   // one beat of a raised hand, in seconds from the stressed syllable: cocked back (to -0.35), flicked down to 1 just ahead of the stress, eased back
   const BEAT = u => { u += 0.02; return u < -0.3 || u > 0.38 ? 0 : u < -0.11 ? -0.35 * sm((u + 0.3) / 0.19) : u < 0 ? -0.35 + 1.35 * sm((u + 0.11) / 0.11) : 1 - sm(u / 0.38); };
   // which way a hand turns to flick its fingers down: the short way round from where its drawing points to straight down (a hand pointing up and in goes over the inside)
@@ -649,7 +671,7 @@ const Character = (() => {
   function bake(cfg, A, rig, p, dur) {
     const n = Math.ceil((dur + 2) * BF) + 2, raw = {}, arts = { L: new Array(n), R: new Array(n) }, mirs = { L: new Uint8Array(n), R: new Uint8Array(n) }, scs = { L: new Float32Array(n), R: new Float32Array(n) }; Object.keys(SPR).forEach(k => { raw[k] = new Float32Array(n); });
     for (let i = 0; i < n; i++) { const q = targetAt(cfg, A, rig, p, i / BF);
-      raw.hx[i] = q.head[0]; raw.hy[i] = q.head[1]; raw.hr[i] = q.head[2]; raw.hl[i] = q.head[3]; raw.sx[i] = q.sit[0]; raw.sr[i] = q.sit[1]; raw.ld[i] = q.lidT; raw.jw[i] = q.jawT; raw.gz[i] = q.gz;
+      raw.hx[i] = q.head[0]; raw.hy[i] = q.head[1]; raw.hr[i] = q.head[2]; raw.hl[i] = q.head[3]; raw.sx[i] = q.sit[0]; raw.sr[i] = q.sit[1]; raw.sk[i] = q.sit[2]; raw.ld[i] = q.lidT; raw.jw[i] = q.jawT; raw.gz[i] = q.gz;
       ['L', 'R'].forEach(sd => { raw['b' + sd + 'x'][i] = q.brow[sd][0]; raw['b' + sd + 'y'][i] = q.brow[sd][1]; raw['b' + sd + 'r'][i] = q.brow[sd][2]; const a = q.arms[sd]; raw['a' + sd + 'x'][i] = a.dx; raw['a' + sd + 'y'][i] = a.dy; raw['a' + sd + 'r'][i] = a.rot; arts[sd][i] = a.hide ? '-hide' : a.art || ''; mirs[sd][i] = (a.fx ? 1 : 0) + (a.fy ? 2 : 0); scs[sd][i] = a.sc || 1; }); }
     // which hand drawing shows, frame by frame: one that would show for under a fifth of a second is skipped (the one before it stays), so a hand never flickers
     const art = {}; ['L', 'R'].forEach(sd => { const a = arts[sd]; let i = 0; while (i < n) { let j = i; while (j < n && a[j] === a[i]) j++; if (i > 0 && j < n && (j - i < BF * 0.2 || (j - i < BF * 0.4 && a[j] !== a[i - 1] && a[i] !== '-hide' && a[j] !== '-hide'))) { const rr = raw['a' + sd + 'r']; for (let k = i; k < j; k++) { a[k] = a[i - 1]; mirs[sd][k] = mirs[sd][i - 1]; scs[sd][k] = scs[sd][i - 1]; rr[k] = rr[i - 1]; } } i = j; } art[sd] = a; });   // (the drawing that stays keeps its own turn: the skipped one's turn would spin it)   // nor is a drawing shown for a moment on the way from one to another (desk, relaxed for a quarter second, finger up): the hand goes straight there
@@ -687,7 +709,7 @@ const Character = (() => {
   function poseAt(cfg, A, rig, p, t) {
     const q = targetAt(cfg, A, rig, p, t), F = q.fast, hh = rig.pivot.headH;
     if (p.bk) {
-      q.head = [bk(p, 'hx', t), bk(p, 'hy', t), bk(p, 'hr', t), bk(p, 'hl', t)]; q.sit = [bk(p, 'sx', t), bk(p, 'sr', t), 1];
+      q.head = [bk(p, 'hx', t), bk(p, 'hy', t), bk(p, 'hr', t), bk(p, 'hl', t)]; q.sit = [bk(p, 'sx', t), bk(p, 'sr', t), bk(p, 'sk', t)];
       { const gz = bk(p, 'gz', t), tx = q.head[0] * 0.55 + gz * 0.014 * hh, ty = q.head[1] * 0.42; q.head[0] += gz * 0.010 * hh; q.head[2] += gz * 0.008;
         q.turn = [cl(tx, -0.024 * hh, 0.024 * hh), cl(ty, -0.014 * hh, 0.017 * hh)]; q.lid = bk(p, 'ld', t); q.jaw = Math.max(0, bk(p, 'jw', t)); }
       ['L', 'R'].forEach(sd => { q.brow[sd] = [bk(p, 'b' + sd + 'x', t), bk(p, 'b' + sd + 'y', t), bk(p, 'b' + sd + 'r', t)]; const a = q.arms[sd], S = armAt(p, sd, t, hh);
@@ -720,6 +742,7 @@ const Character = (() => {
     let s, ox, oy;
     if (f === 'close' || f === 'mid') { const want = (f === 'close' ? 0.62 : 0.46) * H; s = want / hh; const cx = hp[0], top = hp[1] - hh * 0.95; ox = W / 2 - cx * s; oy = H * (f === 'close' ? 0.06 : 0.1) - top * s; }
     else { s = Math.min(W / bw, H / bh) * 1.0; ox = W / 2 - (b[0] + bw / 2) * s; oy = H - b[3] * s; }
+    if (f === 'desk' && cfg.bg !== 'none') { const q = 1.078, y0 = H * 0.9375; ox = W / 2 - (W / 2 - ox) * q; oy = H + 2 - (y0 - oy) * q; s *= q; }   // on a colour the desk runs to the edges of the picture (it used to end in mid air all round); see through, his place is what it was
     s *= z0; ox = W / 2 - (W / 2 - ox) * z0 + (+cfg.dx || 0) * W; oy = H - (H - oy) * z0 + (+cfg.dy || 0) * H;
     return { s, ox, oy };
   }
@@ -733,7 +756,7 @@ const Character = (() => {
   }
   function draw(g, t, cfg, look, W, H) {
     const rig = cfg.puppet ? Puppet.get(cfg.puppet) : null;
-    if (cfg.bg !== 'none' && !(look && look.transparent)) { g.fillStyle = /^#[0-9a-f]{6}$/i.test(cfg.fill || '') ? cfg.fill : '#4a5063'; g.fillRect(0, 0, W, H); }
+    if (cfg.bg !== 'none' && !(look && look.transparent)) { g.fillStyle = /^#[0-9a-f]{6}$/i.test(cfg.fill || '') ? cfg.fill : '#4a5063'; g.fillRect(0, 0, W, H); const lg = g.createRadialGradient(W / 2, H * 0.4, H * 0.1, W / 2, H * 0.45, Math.max(W, H) * 0.62); lg.addColorStop(0, 'rgba(255,255,255,0.2)'); lg.addColorStop(0.45, 'rgba(255,255,255,0.03)'); lg.addColorStop(1, 'rgba(0,0,20,0.34)'); g.fillStyle = lg; g.fillRect(0, 0, W, H); }   // a pool of light behind him, not a flat sheet
     if (!rig) { g.save(); g.fillStyle = 'rgba(255,255,255,0.85)'; g.textAlign = 'center'; g.font = `600 ${Math.round(H * 0.045)}px Archivo, sans-serif`; g.fillText(cfg.puppet ? 'Getting your puppet ready…' : 'Load your puppet to start', W / 2, H * 0.46);
       g.font = `${Math.round(H * 0.028)}px Archivo, sans-serif`; g.fillStyle = 'rgba(255,255,255,0.6)'; if (!cfg.puppet) g.fillText('A Character Animator .puppet file, or the Photoshop .psd behind it', W / 2, H * 0.53); g.restore(); return; }
     const A = syncOf(cfg), d = duration(cfg), p = perfOf(cfg, A, rig, d), pose = poseAt(cfg, A, rig, p, Math.max(0, t)), F = frameOf(cfg, rig, W, H);

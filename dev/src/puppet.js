@@ -362,13 +362,16 @@ const Puppet = (() => {
     let g = g0, plainK = 0; const flush = +P.flush || 0, jaw = Math.max(0, Math.min(1, +P.jaw || 0)), turn = P.turn && (P.turn[0] || P.turn[1]) ? P.turn : null, lid = Math.max(-1, Math.min(1, +P.lid || 0));
     // where the jaw hinges in the head view showing: a little under the top of its mouth
     const seamOf = () => { const vk = rig.views[P.view] != null ? P.view : 'front', C = rig._seam || (rig._seam = {}); if (C[vk] === undefined) { const vn = N[rig.views[vk]], mo = vn && (function f(n) { if (n.role === 'mouth') return n; for (const k of n.kids || []) { const r = f(k); if (r) return r; } return null; })(vn); C[vk] = mo && mo.box ? mo.box[1] + (mo.box[3] - mo.box[1]) * 0.12 : null; } return C[vk]; };
+    const sat = P.sit && (P.sit[0] || P.sit[1] || (P.sit[2] || 1) !== 1) ? [P.sit[0] || 0, P.sit[1] || 0, P.sit[2] || 1, ((P.sit[2] || 1) - 1) * rig.pivot.headH * 1.5] : null;
+    const unsit = (x, y) => { if (!sat) return [x, y]; const [px, py] = rig.pivot.body, X = (x - sat[0] - px), Y = (y - sat[3] - py), c = Math.cos(-sat[1]), s = Math.sin(-sat[1]); return [px + (X * c - Y * s) / sat[2], py + (X * s + Y * c) / sat[2]]; };
     let band = null;   // while the head is drawn in two pieces: the heights a picture must reach into to be worth drawing in this piece
     const paint = nd => {
       if (!visible(nd)) return; const op = (nd.op == null ? 255 : nd.op) / 255; if (op <= 0) return; const par0 = N[nd.parent];
       g.save(); if (op < 1) g.globalAlpha *= op;
-      if (P.sit && nd.id === sitId) { const [px, py] = rig.pivot.body; g.translate(P.sit[0] || 0, 0); g.translate(px, py); g.rotate(P.sit[1] || 0); g.translate(-px, -py); }   // a shift of weight: all of him, about the seat
+      if (P.sit && nd.id === sitId) { const [px, py] = rig.pivot.body; const k = P.sit[2] || 1; g.translate(P.sit[0] || 0, (k - 1) * rig.pivot.headH * 1.5); g.translate(px, py); g.rotate(P.sit[1] || 0); g.scale(k, k); g.translate(-px, -py); }   // how he holds himself: all of him, about the seat (leaning in he gets bigger and comes down a little, so his hair stays in the picture)
       if (nd.role === 'head' && P.head) { const [px, py] = rig.pivot.head, [dx, dy, r] = P.head; g.translate(px + dx, py + dy); g.rotate(r || 0); if (P.head[3]) g.scale(1 + P.head[3], 1 + P.head[3]); g.translate(-px, -py); }
       if (nd.role === 'body' && P.body) { const [px, py] = rig.pivot.body, k = P.body[0] || 0; g.translate(px, py); g.scale(1 + k * 0.4, 1 + k); g.translate(-px, -py); }
+      if (sat && nd.role === 'hand' && nd.side) { const [px, py] = rig.pivot.body; g.translate(px, py); g.scale(1 / sat[2], 1 / sat[2]); g.rotate(-sat[1]); g.translate(-px - sat[0], -py - sat[3]); }   // his hands are planted on the desk (or where a gesture has them) while the rest of him moves over them
       if (nd.role === 'sleeve') plainK = P.arms && P.arms[nd.side] ? +P.arms[nd.side].plain || 0 : 0;
       if (nd.role === 'hand' && P.arms && P.arms[nd.side] && P.arms[nd.side].hide) { g.restore(); return; }
       if (nd.role === 'hand' && P.arms && P.arms[nd.side] && P.arms[nd.side].trail && P.arms[nd.side].trail.length > 1 && rig.arms && rig.arms[nd.side] && nd.box) {
@@ -388,8 +391,8 @@ const Puppet = (() => {
           g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0, w, h, x0, y0, w, h); }
         g.restore(); return;
       }
-      if ((nd.role === 'sleeve' || nd.role === 'hand') && P.arms && P.arms[nd.side] && rig.arms && rig.arms[nd.side]) {
-        const A = rig.arms[nd.side], q = P.arms[nd.side], c1 = [A.cuff[0] + (q.dx || 0), A.cuff[1] + (q.dy || 0)];
+      if ((nd.role === 'sleeve' || nd.role === 'hand') && rig.arms && rig.arms[nd.side] && ((P.arms && P.arms[nd.side]) || (sat && nd.role === 'sleeve'))) {
+        const A = rig.arms[nd.side], q = (P.arms && P.arms[nd.side]) || {}, c0 = [A.cuff[0] + (q.dx || 0), A.cuff[1] + (q.dy || 0)], c1 = nd.role === 'sleeve' ? unsit(c0[0], c0[1]) : c0;
         if (nd.role === 'sleeve') { const v0 = [A.cuff[0] - A.shoulder[0], A.cuff[1] - A.shoulder[1]], v1 = [c1[0] - A.shoulder[0], c1[1] - A.shoulder[1]], a0 = Math.atan2(v0[1], v0[0]), ang = Math.atan2(v1[1], v1[0]) - a0, k = Math.max(0.72, Math.min(1.35, Math.hypot(v1[0], v1[1]) / Math.hypot(v0[0], v0[1])));
           g.translate(A.shoulder[0], A.shoulder[1]); g.rotate(ang); g.rotate(a0); g.scale(k, 1 + (k - 1) * 0.25); g.rotate(-a0); g.translate(-A.shoulder[0], -A.shoulder[1]); }
         else { g.translate(c1[0], c1[1]); g.rotate(q.rot || 0); if (q.sc) g.scale(q.sc, q.sc); if (q.fx || q.fy) g.scale(q.fx ? -1 : 1, q.fy ? -1 : 1); g.translate(-A.cuff[0], -A.cuff[1]); } }

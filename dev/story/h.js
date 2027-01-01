@@ -148,7 +148,7 @@
     }
     function storyCard() {
       root.append(card('The whole story',
-        grid2(field('Board', sel(cfg.board || 'green', [['green', 'Classic green'], ['black', 'Black'], ['slate', 'Slate blue']], v => { cfg.board = v; ch(); }, 'Board colour')), field('Camera', sel(cfg.camera || 'gentle', [['gentle', 'Eases in on whoever talks'], ['fixed', 'Still']], v => { cfg.camera = v; ch(); }, 'Camera'))),
+        grid2(field('Board', sel(cfg.board || 'green', [['green', 'Classic green'], ['black', 'Black'], ['slate', 'Slate blue']], v => { cfg.board = v; ch(); }, 'Board colour')), field('Camera', sel(cfg.camera || 'gentle', [['film', 'Films it: goes in on whoever is acting'], ['gentle', 'Eases in on whoever talks'], ['fixed', 'Still']], v => { cfg.camera = v; ch(); }, 'Camera'))),
         ...screensBox(),
         field('Swearing in speech bubbles', seg([['show', 'Show it'], ['beep', 'Beep @#!'], ['scribble', 'Scribble out']], cfg.swear || 'show', v => { cfg.swear = v; ch(); })),
         H('label', { className: 'check' }, H('input', { type: 'checkbox', checked: !!cfg.cover, on: { change: e => { cfg.cover = e.target.checked; ch(); } } }), 'Put a CENSORED badge over rude gestures'),
