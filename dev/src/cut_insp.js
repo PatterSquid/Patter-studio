@@ -261,7 +261,7 @@ const CutInspect = (() => {
     function scene(root, c, changed) {
       const lk = look(), dur = Layers.wrap(Video).duration(c, lk), n = V().allPlaced(c, lk).length;
       const body = H('div', { className: 'cs-body' },
-        Layers.hooks.claude ? sect('Edit with Claude', H('p', { className: 'hint', textContent: 'Hand the whole video to Claude and paste back its edit: shots on your words, charts, maps, titles, captions and sounds.' }), H('div', { className: 'btnrow' }, UI.btn('Edit with Claude', () => Layers.hooks.claude()))) : '',
+        /*CLAUDE*/Layers.hooks.claude ? sect('Edit with Claude', H('p', { className: 'hint', textContent: 'Hand the whole video to Claude and paste back its edit: shots on your words, charts, maps, titles, captions and sounds.' }), H('div', { className: 'btnrow' }, UI.btn('Edit with Claude', () => Layers.hooks.claude()))) : '',/*END CLAUDE*/
         sect('Frame', chips(lk.format, [['16:9', '16:9 YouTube'], ['9:16', '9:16 Shorts and Reels']], v => o.setLook('format', v))),
         sect('Background where a clip doesn\'t fill the frame', chips(c.bg || 'black', [['black', 'Black'], ['blur', 'Blurred copy of the clip'], ['white', 'White']], v => { o.commit(); c.bg = v; changed(true); o.rebuildInspector(); })),
         sect('Patter clips colour scheme', chips(lk.scheme, Object.entries(E.SCHEMES).map(([k, s]) => [k, s.name]), v => o.setLook('scheme', v), 'wrap')),

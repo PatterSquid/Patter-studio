@@ -37,12 +37,22 @@ VERSION = open(os.path.join(ROOT, 'VERSION')).read().strip()
 html = open(os.path.join(SRC, 'index.html')).read()
 css = open(os.path.join(SRC, 'style.css')).read()
 js = '\n'.join(open(os.path.join(SRC, f)).read() for f in FILES)
-app = html.replace('/*CSS*/', css).replace('/*JS*/', 'window.PATTER_APP_VERSION=' + repr(VERSION) + ';\n' + js)
-open(os.path.join(DIST, 'Patter-Studio.html'), 'w').write(app)
+def page(j): return html.replace('/*CSS*/', css).replace('/*JS*/', 'window.PATTER_APP_VERSION=' + repr(VERSION) + ';\n' + j)
+# Edit with Claude stays out of his app (he asked, 1 January 2027: "Publish everything apart from the edit with claude"). It is in
+# dist/test.html only, for claude/edit.py: claude.js and whatever app.js and cut_insp.js hold between the CLAUDE marks are cut here.
+import re
+his = '\n'.join(re.sub(r'/\*CLAUDE\*/.*?/\*END CLAUDE\*/', '', open(os.path.join(SRC, f)).read(), flags=re.S) for f in FILES if f != 'claude.js')
+for w in ('PatterClaude', 'openClaude', 'Edit with Claude', 'applyEdit'):
+    if w in his: raise SystemExit('his app still holds ' + w)
+ship, app = page(his), page(js)
+open(os.path.join(DIST, 'Patter-Studio.html'), 'w').write(ship)
 
 # Local test copy: the map library and a small world map served from this folder (python3 -m http.server 8765 here)
-test = app.replace('https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js', 'http://127.0.0.1:8765/d3.min.js')
-test = test.replace('<script src="http://127.0.0.1:8765/d3.min.js">', '<script>window.PATTER_MAP_URL="http://127.0.0.1:8765/test/fixture.json";window.PATTER_MAP_URL_LO="http://127.0.0.1:8765/test/fixture.json"</script><script src="http://127.0.0.1:8765/d3.min.js">')
+def local(t):
+    t = t.replace('https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js', 'http://127.0.0.1:8765/d3.min.js')
+    return t.replace('<script src="http://127.0.0.1:8765/d3.min.js">', '<script>window.PATTER_MAP_URL="http://127.0.0.1:8765/test/fixture.json";window.PATTER_MAP_URL_LO="http://127.0.0.1:8765/test/fixture.json"</script><script src="http://127.0.0.1:8765/d3.min.js">')
+test, his_test = local(app), local(ship)   # dist/his-test.html is his app exactly, for testing what is published
+open(os.path.join(DIST, 'his-test.html'), 'w').write(his_test)
 open(os.path.join(DIST, 'test.html'), 'w').write(test)
 
 def launcher(app_html, home=None):
@@ -51,6 +61,6 @@ def launcher(app_html, home=None):
         L = L.replace('<script>\n/* Patter Studio launcher', '<script>window.PATTER_HOME=' + repr(home) + ';</script>\n<script>\n/* Patter Studio launcher', 1)
     return L
 
-open(os.path.join(DIST, 'Patter-Studio-Launcher.html'), 'w').write(launcher(app))
-open(os.path.join(DIST, 'test-launcher.html'), 'w').write(launcher(test, 'http://127.0.0.1:8765/fakehome/'))
-print('Built version', VERSION, len(app), 'bytes')
+open(os.path.join(DIST, 'Patter-Studio-Launcher.html'), 'w').write(launcher(ship))
+open(os.path.join(DIST, 'test-launcher.html'), 'w').write(launcher(his_test, 'http://127.0.0.1:8765/fakehome/'))
+print('Built version', VERSION, len(ship), 'bytes')

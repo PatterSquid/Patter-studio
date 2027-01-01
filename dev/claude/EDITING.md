@@ -22,6 +22,8 @@ tracks, so he can change anything by hand afterwards.
    publish and push. His files are only named in it: the ones on his computer are found by name when it opens, and his own
    puppet and recording are used.
 
+(The app's own **Edit with Claude** window is left out of his app, at his word: only the test build has it.)
+
 `python3 claude/edit.py help` prints the whole language: shots, times, movement, titles, sounds, changes. It is the same text the
 app's **Edit with Claude** copies, so a Claude in any chat can cut his video: he pastes what comes back. It is written by
 `PatterClaude.help()` in `src/claude.js`, with the real lists (transitions, looks, moves) read from the app: change it there.

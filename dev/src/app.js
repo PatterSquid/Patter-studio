@@ -269,7 +269,7 @@
     const gSel = ed.select; ed.select = (id, q) => { gSel(id, q); if (cutUI.active) cutUI.markSel(); };
     // Export from the Video tab goes through the editor's own exporter (sound, footage, every frame exact)
   }
-  Object.assign(Layers.hooks, { claude: () => openClaude(),
+  Object.assign(Layers.hooks, { /*CLAUDE*/claude: () => openClaude(),/*END CLAUDE*/
     time: () => player.t, selKey: () => ed.selKey, say: (m, bad) => say(m, bad), look: () => state.look, tabCfg: k => state.cfg[k] || (MODULES[k] && MODULES[k].defaults()),
     seek: (t, ki) => { player.pause(); player.seek(t); ed.selKey = ki; ed.setTime(t); buildInspector(); },
     addAsset: (id, url) => { state.assets[id] = url; save(); },
@@ -475,11 +475,11 @@
   const L = () => window.PatterLauncher || null;
   /* ---------- Editing with Claude (claude.js) ---------- */
   // Puts an edit on the timeline: a whole sheet, or changes to what is there. One step of undo takes it all back.
-  async function applyEdit(text) {
+/*CLAUDE*/  async function applyEdit(text) {
     const r = await PatterClaude.apply(text, state.cfg.video || (state.cfg.video = MODULES.video.defaults()), state.look); player.pause(); commit();
     if (r.me) await readyMe(r); state.cfg.video = r.cfg; if (r.look.format !== state.look.format || r.look.scheme !== state.look.scheme) { state.look.format = r.look.format; state.look.scheme = r.look.scheme; syncLook(); layoutPreview(); }
     if (state.module !== 'video') document.querySelector('#tabs button[data-mod=video]').click(); await Sfx.ensureAll(r.cfg).catch(() => null); commit(); ed.select(null); ed.build(); refreshAll(); player.seek(0); save();
-    return Object.assign(r, { found: PatterClaude.check(r.cfg, state.look, r.words) }); }
+    return Object.assign(r, { found: PatterClaude.check(r.cfg, state.look, r.words) }); }/*END CLAUDE*/
   // The parts with him in: his character says the voice the video is cut to, in his studio (unless he uses an avatar video)
   async function readyMe(r) {
     const c = state.cfg.char || (state.cfg.char = MODULES.char.defaults()), st = r.cfg.studio || Video.hooks.studio(); if (!c.puppet) { const L = await Puppet.list(); if (L.length) c.puppet = L[L.length - 1].id; }
@@ -491,13 +491,13 @@
     if (c && c.voice && !CutMedia.info(c.voice)) { const m = by(c.voiceName); if (m) { c.voice = m.id; n++; } } const st = (v && v.studio) || state.cfg.studio;
     if (c && st && st.avatar && st.avatar.kind === 'char') { const L = await Puppet.list(); if (L.length && !L.some(p => p.id === c.puppet)) { c.puppet = L[L.length - 1].id; n++; } }
     if (n) { commit(); ed.build(); refreshAll(); save(); } return n; }
-  function openClaude(note, bad) {
+/*CLAUDE*/  function openClaude(note, bad) {
     const wish = H('textarea', { rows: 2, placeholder: 'What you want, for example: cut my voiceover into a full video, with captions', 'aria-label': 'What you want' }), edit = H('textarea', { rows: 7, placeholder: 'Paste what Claude sent back here', 'aria-label': 'The edit from Claude', spellcheck: false }), msg = H('div', { className: 'cl-msg' + (bad ? ' bad' : ''), 'aria-live': 'polite' }, ...[].concat(note || [])); wish.value = openClaude.wish || ''; wish.addEventListener('input', () => { openClaude.wish = wish.value; });
     const copyB = UI.btn('1. Copy the video for Claude', async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Reading the video…'; let text = ''; try { text = await PatterClaude.brief(state.cfg.video, state.look, wish.value.trim()); await navigator.clipboard.writeText(text); b.textContent = 'Copied: paste it to Claude'; } catch (er) { if (text) { edit.value = text; edit.select(); b.textContent = 'Copy the text in the box below'; } else { b.textContent = '1. Copy the video for Claude'; msg.textContent = er.message || String(er); msg.classList.add('bad'); } } b.disabled = false; });
     const put = UI.btn('2. Put the edit on the timeline', async e => { const b = e.currentTarget; if (!edit.value.trim()) { msg.textContent = 'Paste what Claude sent first.'; return; } b.disabled = true; b.textContent = 'Cutting…'; try { const r = await applyEdit(edit.value), list = [...r.notes.map(x => x), ...r.found.filter(x => x.level !== 'look').map(x => fmtT(x.t) + '  ' + x.what)]; openClaude([H('p', { textContent: 'Done: ' + fmtT(r.length) + ' long, ' + r.cfg.items.length + ' shots. Undo takes it back.' }), list.length ? H('ul', {}, ...list.slice(0, 14).map(x => H('li', { textContent: x }))) : '', list.length ? UI.btn('Copy these for Claude', async ev => { try { await navigator.clipboard.writeText('Your edit is on the timeline. These came up:\n' + list.join('\n') + '\n\nSend the changes as { "changes": [...] }, or the whole edit again.\n\n' + await PatterClaude.brief(state.cfg.video, state.look, '')); ev.target.textContent = 'Copied'; } catch (x) { } }) : '']); } catch (er) { msg.textContent = er.message || String(er); msg.classList.add('bad'); b.disabled = false; b.textContent = '2. Put the edit on the timeline'; } });
-    openDlg('Edit with Claude', H('p', { className: 'hint', textContent: 'Add your voiceover and any footage first. Then copy the video for Claude, paste it into a chat, and paste back what it sends. It cuts to your words, and everything it makes is ordinary clips you can change.' }), wish, H('div', { className: 'btnrow' }, copyB), edit, H('div', { className: 'btnrow' }, put), msg); }
+    openDlg('Edit with Claude', H('p', { className: 'hint', textContent: 'Add your voiceover and any footage first. Then copy the video for Claude, paste it into a chat, and paste back what it sends. It cuts to your words, and everything it makes is ordinary clips you can change.' }), wish, H('div', { className: 'btnrow' }, copyB), edit, H('div', { className: 'btnrow' }, put), msg); }/*END CLAUDE*/
   const fmtT = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
-  window.PatterApp = { state: () => state, applyEdit, findMine, openClaude, adopt: s => applyState(s), project: () => pruneAssets(JSON.parse(JSON.stringify(state))) };
+  window.PatterApp = { state: () => state, /*CLAUDE*/applyEdit, openClaude,/*END CLAUDE*/ findMine, adopt: s => applyState(s), project: () => pruneAssets(JSON.parse(JSON.stringify(state))) };
   async function openPacks(note) {
     const list = typeof Packs !== 'undefined' ? Packs.list() : [], KN = { places: ['place', 'places'], props: ['prop', 'props'], hats: ['hat or mask', 'hats and masks'], actions: ['move', 'moves'], setpieces: ['set piece', 'set pieces'] };
     const status = H('p', { className: 'hint', textContent: note || (Packs.lastCheck ? 'Last checked for new packs ' + ago(Packs.lastCheck) + '.' : Packs.lastError || 'New packs are fetched from GitHub each time Patter Studio opens.') });

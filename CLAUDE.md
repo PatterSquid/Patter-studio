@@ -140,7 +140,7 @@ git add -A && git commit && git push origin main
   `poseOf` (`dev/story/d.js`). `dev/tests/joints.js` tracks every joint of every action frame by frame and lists jumps; run it
   after touching poses (it uses the `Story._pose`, `_figure` and `_plan` test hooks).
 
-## The animation review and editing with Claude (1 January 2027; branch `opus56`)
+## The animation review and editing with Claude (1 January 2027, published as 2027.01.01.1; branch `opus56`)
 
 He asked (1 January 2027): "I want you to carry out a full review of all the animations on the programme. This includes the avatar
 animator. Now you are opus 5.6, I want you to upgrade to opus 5.6 quality. Do this accross the entire programme. Also, you are
@@ -148,18 +148,24 @@ now really good at video editing. I want you to set up the main editor to be ext
 to edit and animate an entire video on the timeline to a professional standard." Read as: look at every animation, fix what falls
 short, keep every clip's length and what he has approved; and give Claude a way to cut a whole video on his timeline.
 
+**What he published**: "Publish everything apart from the edit witj claude" (the same evening, after the fourth sample). So **Edit with Claude is not in his app**:
+build.py leaves out `claude.js` and everything between `/*CLAUDE*/` and `/*END CLAUDE*/` (app.js, cut_insp.js), and stops if any of it is left. It is
+in `dist/test.html` only, where `dev/claude/edit.py` uses it, so Claude can still cut his videos here. `dist/his-test.html` is his app exactly: test
+that one (copy it over `dist/test.html`, run the checks, build again) before publishing. Do not put the feature in his app unless he asks. He has not
+said what he thinks of the fourth sample or of any one animation in use: if he comes back on one, change that one.
+
 ### Editing a whole video
 **Read `dev/claude/EDITING.md` first: it is the guide to doing it.** In short: a video is one written edit sheet (shots that start
 on his words, what each shows, movement, lettering, captions, sounds), `PatterClaude` (`src/claude.js`) turns it into ordinary clips,
 layers and tracks, reads a timeline back and looks it over. From the repo: `dev/claude/edit.py` (words, make, sheet, frame,
-render). In the app: the Video tab's project panel, **Edit with Claude** (copies his video as text with the guide in it for any
+render). In the test build only (not his app): the Video tab's project panel, **Edit with Claude** (copies his video as text with the guide in it for any
 Claude chat; he pastes the edit back; one undo takes it off).
 * **His editing style is a simple YouTube video in the whole studio** (fourth go; the story of all four is in EDITING.md). Turned down: a fast choppy cut;
   chapter cards and dissolves ("2/10"); a close shot of him with pictures gliding in beside him ("Just weird. Why dont you show the whole of the studio?
   ... its a waste for you to just zoom into his face ... you are making it too complicated unnecessarily"). Now: one fixed wide shot of the whole room with
   him sat back in it, straight cuts to full screen pictures and back, and outside events timed to his words. **No zooms, no panels, no cards, no dissolves.**
   `build` puts the wide framing on by itself (`wide: false` stops it). `deskOut` in studio.js carries his desk to the edges of the picture when he is
-  smaller than full size. `beside`, `section`, `tally` still work if he ever asks. **Publish none of this until he says so.**
+  smaller than full size. `beside`, `section`, `tally` still work if he ever asks.
 * The chalk story's `film` camera stepped sideways when it came back to the whole board; mended, and its framing is averaged over a second (`viewOf`).
 * New in the editor and useful by hand too: **Titles** (`src/titles.js`: headline, name strap, big figure, quote, chapter card, points;
   comic or clean) and **Captions** (every word of the voice timed by the listener, three styles, a fixed word keeps its time,
