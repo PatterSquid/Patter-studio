@@ -154,13 +154,12 @@ on his words, what each shows, movement, lettering, captions, sounds), `PatterCl
 layers and tracks, reads a timeline back and looks it over. From the repo: `dev/claude/edit.py` (words, make, sheet, frame,
 render). In the app: the Video tab's project panel, **Edit with Claude** (copies his video as text with the guide in it for any
 Claude chat; he pastes the edit back; one undo takes it off).
-* **His editing style is one flow** (third go, the same evening; the whole story is in EDITING.md, "His style"). He turned down a fast choppy cut, then, much
-  harder, one with chapter cards and dissolves ("The sections/chapters make it flow horrendously badly ... like 2/10"). **Never put in chapter cards,
-  gaps in his voice or dissolves.** Now: him in one unbroken shot, and pictures that glide in at his side, grow to fill the screen and come back (`beside`
-  in claude.js: an overlay with `card: true`, drawn with a frame and shadow that go as it grows; nothing under a full one is drawn). New with it: the
-  `tally` title (a headcount), the `soft` ease, his shot can be put to one side (x and y on an avatar clip were ignored before), two moves of the camera
-  never run together. `section` still works if a sheet asks for it; `check` warns about it. **Publish none of this until he says so** ("Fix this before publishing
-  anything please").
+* **His editing style is a simple YouTube video in the whole studio** (fourth go; the story of all four is in EDITING.md). Turned down: a fast choppy cut;
+  chapter cards and dissolves ("2/10"); a close shot of him with pictures gliding in beside him ("Just weird. Why dont you show the whole of the studio?
+  ... its a waste for you to just zoom into his face ... you are making it too complicated unnecessarily"). Now: one fixed wide shot of the whole room with
+  him sat back in it, straight cuts to full screen pictures and back, and outside events timed to his words. **No zooms, no panels, no cards, no dissolves.**
+  `build` puts the wide framing on by itself (`wide: false` stops it). `deskOut` in studio.js carries his desk to the edges of the picture when he is
+  smaller than full size. `beside`, `section`, `tally` still work if he ever asks. **Publish none of this until he says so.**
 * The chalk story's `film` camera stepped sideways when it came back to the whole board; mended, and its framing is averaged over a second (`viewOf`).
 * New in the editor and useful by hand too: **Titles** (`src/titles.js`: headline, name strap, big figure, quote, chapter card, points;
   comic or clean) and **Captions** (every word of the voice timed by the listener, three styles, a fixed word keeps its time,

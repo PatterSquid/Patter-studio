@@ -28,26 +28,30 @@ app's **Edit with Claude** copies, so a Claude in any chat can cut his video: he
 
 From Python: `async with edit.session('JOB') as s: r = await s.make(sheet); await s.sheet('x.jpg'); await s.draw([3.2], 1920)`.
 
-## His style: one flow
+## His style: a simple YouTube video in the whole studio
 
-Three goes at the same minute of him talking on 1 January 2027. What he said is the brief:
-1. 27 shots in 51 s, pauses closed up, zooms on words: "your editing style is all over the place. It's way too quick and jumpy. We'd like it
-   to be slower paced, smoother and more sectioned. But, it does look good".
-2. Three chapter cards with the voice waiting for each, 9 long shots, dissolves, small subtitles: "No mate, really bad now. Actually worse. The
-   sections/chapters make it flow horrendously badly. The pacing is a bit better but its really so bad now mate. Terrible, like 2/10".
-3. One unbroken shot of him with pictures that glide in beside him and grow to fill the screen (`beside`). Sent the same evening: put his answer here.
+Goes at the same minute of him talking on 1 January 2027. What he said is the brief:
+1. 27 shots in 51 s, pauses closed up, zooms on words: "way too quick and jumpy. We'd like it to be slower paced, smoother".
+2. Chapter cards with the voice waiting, dissolves: "The sections/chapters make it flow horrendously badly ... 2/10".
+3. One shot of him, close, with pictures gliding in beside him and growing (`beside`): "Just weird. Why dont you show the whole of the studio? We
+   have background animations and a whole scene, its a waste for you to just zoom into his face. We want to see the whole studio. Make it more of
+   a youtube video style, you are making it too complicated unnecessarily."
+4. The whole studio, straight cuts to full screen chalk and back, things going on outside the window. Sent the same evening: put his answer here.
 
-What 3 does, and the rules until he says otherwise:
+What 4 does, and the rules until he says otherwise:
+* **The whole studio, one fixed wide shot** (avatar h 0.75, x 0.4, y 0.625: put on by itself by `build`). Never zoom in on his face. No camera moves.
+* **Straight cuts only**, few: nine shots in 58 s. Him, picture, him. No `beside`, `him`, `zoom`, titles beside him, cards, dissolves.
+* **The room is the show**: two to four `studio.events` a minute, each on words it goes with and while he is on screen; the biggest at the end.
 * **Get the words right first.** The app's small listener misheard a fifth of it, so edit 2 had pictures of things he never said. In this workspace
   read it again with a big model (pip `sherpa-onnx`; whisper turbo and medium.en from its GitHub releases, `asr-models`), in overlapping stretches of 7 to 15 s,
   and compare. Put the corrected words in `voice.words.json` in loose places and let `LipSync.analyse(x, text, {words})` give the exact times.
-* **Him from start to end**, one clip. Pictures come to him (`beside`): in at his side, full for the action, back beside him for his reaction. No cuts, dissolves, cards.
 * **One scene for one story**: the same people stay on the board and do what he says as he says it. Look at the whole fight frame by frame:
   who stands where (give spots as numbers), nobody walking through anybody, each hit on its word.
 * **Dead air** over 0.7 s comes down to 0.6 by making a new voice file first, so his mouth, hands and body are planned on the finished voice and
   never jump (not `tighten`, which cuts him). Keep the wait before a punch line.
 * The voice goes through the Studio voice chain first (`AudioFX.chain` with `STUDIO()` from audio_ui.js).
-* Captions `{"style": "pop", "size": 76, "max": 28, "per": 6, "y": 0.885}`. Few sounds: find the frame each hit lands (tile the render at 10 a second) and put the sound there.
+* A picture he comes back to is the same story clip again with a later `from` (work its actions out in seconds of the video and take off the clip's start), so nobody jumps.
+* Captions `{"style": "pop", "size": 64, "max": 30, "per": 6, "y": 0.935}`, over the desk. Few sounds: find the frame each hit lands (tile the render at 10 a second) and put the sound there.
 * Look for jolts before sending: the difference between neighbouring frames over the whole render. That found a camera fault and two moves on top of each other.
 
 ## Files

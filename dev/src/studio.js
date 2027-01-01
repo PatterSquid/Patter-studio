@@ -697,6 +697,13 @@ const Studio = (() => {
   function himPlan(cfg, v, tAv) { const A = cfg.avatar; if (!A) return null; const isChar = A.kind === 'char', tq = v.moving && (HIM.half || !isChar) ? Math.floor(tAv * 30 + 1e-6) / 30 : tAv;
     const key = [A.kind || '', A.id || '', tq.toFixed(4), Math.round((v.px0 || 0) * 1e4), v.iw, v.ih, A.x, A.y, A.h, A.mirror ? 1 : 0, A.grade, A.warm, A.cool, isChar && typeof Character !== 'undefined' ? Character.ticks : typeof Media !== 'undefined' ? Media.tick : 0].join('|');
     return { tq, key, reuse: v.moving && key === HIM.key && !!HIM.B }; }
+  /* His desk carried on to the edges of the picture. Sat back in the room (smaller than full size) its cut ends showed; a
+     column of it from just inside each end is drawn out sideways. Where the ends are is read once for a size. */
+  const DESK = { k: '', e: null };
+  function deskOut(ctx, a, ag, cw, ch, bx, by, bw, bh, key) { const w = Math.floor(cw), h = Math.floor(ch), k = key + '|' + w + '|' + h; if (DESK.k !== k || !DESK.e) { DESK.k = k; DESK.e = null; try {
+      const col = x => ag.getImageData(x, 0, 1, h).data, m = col(w >> 1); let b = h - 1; while (b > h * 0.6 && m[b * 4 + 3] < 250) b--; const y0 = b - Math.round(h * 0.03), row = ag.getImageData(0, y0, w, 1).data; let l = 0, r = w - 1; while (l < w && row[l * 4 + 3] < 200) l++; while (r > l && row[r * 4 + 3] < 200) r--;   /* (his pictures may not be in yet: looked for again next time) */
+      if (b > h * 0.6 && r - l > w * 0.6) { const ins = Math.max(3, Math.round(w * 0.014)), top = x => { const c = col(x); let y = y0; while (y > 0 && c[y * 4 + 3] > 200) y--; return y + 1; }; l += ins; r -= ins; const yl = top(l), yr = top(r); if (yl > h * 0.5 && yr > h * 0.5) DESK.e = { l, r, yl, yr }; } } catch (e) { } }
+    const e = DESK.e; if (!e) return; const fx = bw / cw, fy = bh / ch, far2 = 4000; ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(a, e.l, e.yl, 1, h - e.yl, bx + e.l * fx - far2, by + e.yl * fy, far2 + fx, (h - e.yl) * fy); ctx.drawImage(a, e.r, e.yr, 1, h - e.yr, bx + e.r * fx, by + e.yr * fy, far2, (h - e.yr) * fy); ctx.restore(); }
   function drawAvatar(ctx, cfg, v, tAv, lamps, fl, room, M) {
     const A = cfg.avatar; if (!A) return; const R = avatarRect(cfg, v); if (!R) return; const isChar = A.kind === 'char', plan = v.him || null, reuse = !!(plan && plan.reuse); if (plan) tAv = plan.tq;
     const fr = isChar ? null : typeof Media !== 'undefined' ? Media.frame(A.id, cl(tAv, 0, 1e6)) : null; if (!fr && !isChar) return;
@@ -750,7 +757,7 @@ const Studio = (() => {
       // only the part of the picture he is in is laid on (the rest is empty, and laying on empty picture costs as much as full)
       const sx = Math.max(0, B.x0 - 2), sy = Math.max(0, B.y0 - 2), sw = Math.min(a.width, B.x1 + 3) - sx, sh = Math.min(a.height, B.y1 + 3) - sy;
       if (wall && sb) { const W4 = wallAt(), fx = W4[2] / cw, fy = W4[3] / ch; ctx.save(); bandClip(ctx, B, 0, 0, fx, fy, W4[0], W4[1]); ctx.globalAlpha = W4[4]; if (v.moving) ctx.imageSmoothingEnabled = false;   /* playing: a flat dark shape behind him for the length of a flash, laid on without smoothing (a quarter of the cost) */ ctx.drawImage(sb, sx, sy, sw, sh, W4[0] + sx * fx, W4[1] + sy * fy, sw * fx, sh * fy); ctx.restore(); mark('him: shadow on the wall', ctx); }
-      floor(); const fx = bw / cw, fy = bh / ch; ctx.save(); bandClip(ctx, B, 0, 0, fx, fy, bx, by); ctx.drawImage(a, sx, sy, sw, sh, bx + sx * fx, by + sy * fy, sw * fx, sh * fy); ctx.restore(); mark('him: laid on', ctx); return;
+      floor(); const fx = bw / cw, fy = bh / ch; ctx.save(); bandClip(ctx, B, 0, 0, fx, fy, bx, by); ctx.drawImage(a, sx, sy, sw, sh, bx + sx * fx, by + sy * fy, sw * fx, sh * fy); ctx.restore(); if (isChar) deskOut(ctx, a, ag, cw, ch, bx, by, bw, bh, (A.puppet || '') + R.box.join()); mark('him: laid on', ctx); return;
     }
     // Exports: the same lights with the canvas's own tools. Match the room: darker and a touch warmer in the shadows, then the edges catch the lamps and the window
     const m0 = buf('m', cw, ch), mg0 = m0.getContext('2d'); mg0.setTransform(1, 0, 0, 1, 0, 0); mg0.globalCompositeOperation = 'copy'; mg0.drawImage(a, 0, 0); mg0.globalCompositeOperation = 'source-over';
@@ -766,7 +773,7 @@ const Studio = (() => {
       ag.save(); ag.globalCompositeOperation = 'screen'; ag.drawImage(lb, 0, 0); ag.restore(); });
     if (wall) { const sb = buf('sh', cw, ch), sg = sb.getContext('2d'), W4 = wallAt(); sg.setTransform(1, 0, 0, 1, 0, 0); sg.globalCompositeOperation = 'copy'; sg.drawImage(m0, 0, 0); sg.globalCompositeOperation = 'source-atop'; sg.fillStyle = 'rgb(3,5,14)'; sg.fillRect(0, 0, cw, ch); sg.globalCompositeOperation = 'source-over';
       ctx.save(); ctx.globalAlpha = W4[4]; ctx.drawImage(sb, W4[0], W4[1], W4[2], W4[3]); ctx.restore(); }
-    mark('him: lit', ag); if (DBG.grab) DBG.shot = ag.getImageData(0, 0, a.width, a.height); floor(); ctx.drawImage(a, bx, by, bw, bh); mark('him: laid on', ctx);
+    mark('him: lit', ag); if (DBG.grab) DBG.shot = ag.getImageData(0, 0, a.width, a.height); floor(); ctx.drawImage(a, bx, by, bw, bh); if (isChar) deskOut(ctx, a, ag, cw, ch, bx, by, bw, bh, (A.puppet || '') + R.box.join()); mark('him: laid on', ctx);
   }
   function drawAvatarAlone(ctx, cfg, tAv, W, H) { if (!cfg.avatar) return; const v = { s: Math.min(W / 1920, H / 1080), ox: 0, oy: 0, iw: 1920, ih: 1080 }; v.ox = (W - 1920 * v.s) / 2; v.oy = (H - 1080 * v.s) / 2; ctx.save(); const base = ctx.getTransform ? Math.hypot(ctx.getTransform().a, ctx.getTransform().b) || 1 : 1; ctx.transform(v.s, 0, 0, v.s, v.ox, v.oy); v.px = v.s * base; drawAvatar(ctx, cfg, v, tAv, [], { e: 0 }, 1); ctx.restore(); }
 
