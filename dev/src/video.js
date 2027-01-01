@@ -97,7 +97,7 @@ const Video = (() => {
 
   /* ---------- Keyframes, animations ---------- */
   // it.kf = { prop: [[t, value, ease], ...] } with t in seconds from the clip's start
-  const EASES = { lin: x => x, io: x => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2, in: x => x * x, out: x => 1 - (1 - x) * (1 - x), hold: x => 0 };
+  const EASES = { lin: x => x, io: x => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2, in: x => x * x, out: x => 1 - (1 - x) * (1 - x), hold: x => 0, soft: x => x * x * x * (x * (x * 6 - 15) + 10) };
   function kfAt(it, prop, local, base) { const L = it.kf && it.kf[prop]; if (!L || !L.length) return base; if (local <= L[0][0]) return L[0][1]; const z = L[L.length - 1]; if (local >= z[0]) return z[1];
     for (let i = 1; i < L.length; i++) if (local <= L[i][0]) { const a = L[i - 1], b = L[i], q = (local - a[0]) / Math.max(1e-6, b[0] - a[0]), e = EASES[b[2] || 'io'] || EASES.io; return a[1] + (b[1] - a[1]) * e(q); } return base; }
   const ANIM_IN = { none: 'None', fade: 'Fade in', zoomIn: 'Zoom in', zoomOut: 'Zoom out', pop: 'Pop', slideL: 'Slide from left', slideR: 'Slide from right', slideU: 'Slide up', slideD: 'Slide down', spin: 'Spin in', blur: 'Blur in', drop: 'Drop and bounce', swing: 'Swing in' };
@@ -178,6 +178,9 @@ const Video = (() => {
     const blurPx = (P && P.blur ? P.blur * 24 : 0) + (pl.blur || 0);
     g.translate(pl.x + shake[0], pl.y + shake[1]); if (pl.rot) g.rotate(pl.rot * Math.PI / 180); g.scale((it.flipH ? -1 : 1) * zoom, (it.flipV ? -1 : 1) * zoom);
     const masked = it.mask && it.mask.k && it.mask.k !== 'none';
+    // A card: a picture standing in the room beside him, with a soft shadow, a rounded edge and a line round it, all of which
+    // go as it grows to fill the screen
+    const cd = it.card ? cl((0.985 - pl.s) / 0.2, 0, 1) : 0, cr2 = 20 * cd; if (cd > 0) { const u = H / 1080; for (let i = 6; i > 0; i--) { g.fillStyle = `rgba(0,0,0,${0.075 * cd})`; g.beginPath(); g.roundRect(-dw / 2 - i * 6 * u, -dh / 2 - i * 4 * u + 14 * u, dw + i * 12 * u, dh + i * 11 * u, (20 + i * 7) * u); g.fill(); } g.save(); g.beginPath(); g.roundRect(-dw / 2, -dh / 2, dw, dh, cr2 * u); g.clip(); }
     const target = masked ? scratch('mask' + (slot || ''), Math.min(W * 1.5, dw * k) + 2, Math.min(H * 1.5, dh * k) + 2) : null;
     const draw = (gg, x, y, w, h) => {
       if (src.colour) { gg.fillStyle = src.colour; gg.fillRect(x, y, w, h); return; }
@@ -197,6 +200,7 @@ const Video = (() => {
     };
     if (masked) { const tg = target.getContext('2d'), tw = target.width, th = target.height; tg.setTransform(tw / dw, 0, 0, th / dh, tw / 2, th / 2); draw(tg, -dw / 2, -dh / 2, dw, dh); applyMask(tg, it.mask, dw, dh, tw, th); g.drawImage(target, -dw / 2, -dh / 2, dw, dh); }
     else draw(g, -dw / 2, -dh / 2, dw, dh);
+    if (cd > 0) { g.restore(); const u = H / 1080; g.lineWidth = 7 * u; g.strokeStyle = `rgba(244,238,223,${cd})`; g.beginPath(); g.roundRect(-dw / 2, -dh / 2, dw, dh, cr2 * u); g.stroke(); }
     g.restore();
     return [pl.x - dw / 2, pl.y - dh / 2, pl.x + dw / 2, pl.y + dh / 2];
   }
@@ -413,7 +417,9 @@ const Video = (() => {
   function drawMain0(g, o, t, cfg, look, W, H, env, slot) {
     const it = o.it, local = t - o.t0;
     if (it.kind === 'avatar') { // a punch zoom on a [ME] part: scale (keyframes too) around his face
-      const zs = kfAt(it, 's', local, it.s == null ? 1 : +it.s); if (Math.abs(zs - 1) < 1e-3) return drawGap(g, o, t, cfg, look, W, H);
+      const zs = kfAt(it, 's', local, it.s == null ? 1 : +it.s), put = it.x != null || it.y != null || (it.kf && (it.kf.x || it.kf.y)); if (Math.abs(zs - 1) < 1e-3 && !put) return drawGap(g, o, t, cfg, look, W, H);
+      // put to one side (an edit sheet's "him" and "beside"): where the middle of the picture goes
+      if (put) { g.save(); try { g.translate(kfAt(it, 'x', local, it.x == null ? 0.5 : +it.x) * W, kfAt(it, 'y', local, it.y == null ? 0.5 : +it.y) * H); g.scale(zs, zs); g.translate(-W / 2, -H / 2); drawGap(g, o, t, cfg, look, W, H); } finally { g.restore(); } return; }
       g.save(); try { g.translate(W * 0.5, H * 0.4); g.scale(zs, zs); g.translate(-W * 0.5, -H * 0.4); drawGap(g, o, t, cfg, look, W, H); } finally { g.restore(); } return; }
     if (cfg.mainHide) { if (!look.transparent) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); } return; }
     const full = it.kind === 'clip' && !it.fit && (it.s == null || +it.s === 1) && !it.x && !it.y && !it.rot && !it.anIn && !it.anOut && !it.anLoop && !it.kf && !it.mask && !(it.crop && it.crop.some(Boolean));
@@ -430,7 +436,9 @@ const Video = (() => {
     // Main track: one clip, or two while a transition plays
     let A = null, B = null; for (const o of L) { if (t >= o.t0 - 1e-9 && t < o.t0 + o.d) { if (!A) A = o; else { B = o; break; } } }
     if (!A && L.length && t >= L[L.length - 1].t0) A = L[L.length - 1];
-    if (A && B) {
+    // a card that fills the screen hides everything under it: nothing there is drawn
+    const over = (cfg.tracks || []).some(T => T && T.kind === 'video' && !T.hide && (T.items || []).some(it => { if (!it.card || it.blend || it.mask || it.op != null) return false; const s = +it.start || 0, l = t - s, d = lenOf(it, look); return l >= 0 && l < d && !it.anIn && !it.anOut && !(it.kf && it.kf.op) && kfAt(it, 's', l, it.s == null ? 1 : +it.s) > 0.9995 && Math.abs(kfAt(it, 'x', l, it.x == null ? 0.5 : +it.x) - 0.5) < 2e-4 && Math.abs(kfAt(it, 'y', l, it.y == null ? 0.5 : +it.y) - 0.5) < 2e-4; }));
+    if (over) { /* nothing */ } else if (A && B) {
       const k = env.k, ca = scratch('trA', W * k, H * k), cb = scratch('trB', W * k, H * k), ga = ca.getContext('2d'), gb = cb.getContext('2d'); ga.setTransform(k, 0, 0, k, 0, 0); gb.setTransform(k, 0, 0, k, 0, 0);
       drawMain(ga, A, t, cfg, look, W, H, env, 'a'); drawMain(gb, B, t, cfg, look, W, H, env, 'b');
       const p = cl((t - B.t0) / Math.max(1e-3, A.trOut), 0, 1); if (!look.transparent) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); }

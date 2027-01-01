@@ -28,24 +28,27 @@ app's **Edit with Claude** copies, so a Claude in any chat can cut his video: he
 
 From Python: `async with edit.session('JOB') as s: r = await s.make(sheet); await s.sheet('x.jpg'); await s.draw([3.2], 1920)`.
 
-## His style: slow, smooth, in sections
+## His style: one flow
 
-The first sample (27 shots in 51 s, pauses closed up, zooms on words, a whoosh) got: "your editing style is all over the place. It's
-way too quick and jumpy. We'd like it to be slower paced, smoother and more sectioned. But, it does look good, its just not the
-right style". So this is the default now (`"style": "fast"` is the old way, only if he asks):
+Three goes at the same minute of him talking on 1 January 2027. What he said is the brief:
+1. 27 shots in 51 s, pauses closed up, zooms on words: "your editing style is all over the place. It's way too quick and jumpy. We'd like it
+   to be slower paced, smoother and more sectioned. But, it does look good".
+2. Three chapter cards with the voice waiting for each, 9 long shots, dissolves, small subtitles: "No mate, really bad now. Actually worse. The
+   sections/chapters make it flow horrendously badly. The pacing is a bit better but its really so bad now mate. Terrible, like 2/10".
+3. One unbroken shot of him with pictures that glide in beside him and grow to fill the screen (`beside`). Sent the same evening: put his answer here.
 
-* **Sections.** Two to five parts. `"section": "The title"` on the shot that opens one: a card on the same paper as the charts ("Part one",
-  the title) for 3 s, and the voice waits for it (parted in the quiet before those words: `breaks` in `voiceOf`).
-* **Long shots**: five to ten seconds, one picture for a whole thought. The same minute is 9 shots and 3 cards now. `check` marks any under 2.6 s.
-* **Everything dissolves** into the next by itself. No whips, glitches, punches. `"in": "cut"` for a plain cut.
-* **One slow drift** a shot (4.5 in a hundred), put on by itself. A `zoom` eases in over 1.3 s; at most one a part.
-* **His own timing**: no `tighten`, so no jump cuts in him.
-* Graphics at their own speed, started a sentence early, left up to be read.
-* Captions `clean`. A few quiet sounds (-16 dB) where something lands; none on joins, no rain, no music unless he asks.
-* He is the presenter: come back to him between graphics. He sits in the middle, so lettering goes beside him: a `zoom` with `"focus": [0.37, 0.4]`,
-  size 1.34 puts him right, lettering at x about 0.18, then `"to"` lets the camera drift back. Never over his face.
-* Tie what happens in a chalk story to his words: `"start": "@the words"`.
-* Upright: `"format": "9:16"`, the best minute, `"length"`.
+What 3 does, and the rules until he says otherwise:
+* **Get the words right first.** The app's small listener misheard a fifth of it, so edit 2 had pictures of things he never said. In this workspace
+  read it again with a big model (pip `sherpa-onnx`; whisper turbo and medium.en from its GitHub releases, `asr-models`), in overlapping stretches of 7 to 15 s,
+  and compare. Put the corrected words in `voice.words.json` in loose places and let `LipSync.analyse(x, text, {words})` give the exact times.
+* **Him from start to end**, one clip. Pictures come to him (`beside`): in at his side, full for the action, back beside him for his reaction. No cuts, dissolves, cards.
+* **One scene for one story**: the same people stay on the board and do what he says as he says it. Look at the whole fight frame by frame:
+  who stands where (give spots as numbers), nobody walking through anybody, each hit on its word.
+* **Dead air** over 0.7 s comes down to 0.6 by making a new voice file first, so his mouth, hands and body are planned on the finished voice and
+  never jump (not `tighten`, which cuts him). Keep the wait before a punch line.
+* The voice goes through the Studio voice chain first (`AudioFX.chain` with `STUDIO()` from audio_ui.js).
+* Captions `{"style": "pop", "size": 76, "max": 28, "per": 6, "y": 0.885}`. Few sounds: find the frame each hit lands (tile the render at 10 a second) and put the sound there.
+* Look for jolts before sending: the difference between neighbouring frames over the whole render. That found a camera fault and two moves on top of each other.
 
 ## Files
 
