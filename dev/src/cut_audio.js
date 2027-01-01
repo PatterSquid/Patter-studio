@@ -154,6 +154,7 @@ const CutAudio = (() => {
         // Crossfade the join with the end of the last block
         if (tail) for (let i = 0; i < XF && i < n; i++) { const w = i / XF; L[i] = tail[0][i] * (1 - w) + L[i] * w; Rr[i] = tail[1][i] * (1 - w) + Rr[i] * w; }
         tail = [L.slice(n, n + XF), Rr.slice(n, n + XF)];
+        for (const c of [L, Rr]) for (let i = 0; i < n; i++) { const v = c[i], m = v < 0 ? -v : v; if (m > 0.84) { const q = 0.84 + 0.1 * Math.tanh((m - 0.84) / 0.1); c[i] = v < 0 ? -q : q; } }   // the last of the peaks: nothing leaves over -0.5 dB, whatever the limiter let through
         await onBlock([L.subarray(0, n), Rr.subarray(0, n)], Math.round((c0 - t0) * SR));
       }
     } finally { readers.forEach(R => R && R.close && R.close()); if (typeof CutMedia !== 'undefined') CutMedia.releaseAudio(); }

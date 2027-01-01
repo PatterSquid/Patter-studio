@@ -31,9 +31,9 @@ const Timeline = (() => {
     const endT = T[n - 1] + Hs[n - 1] + 0.2, pull = cfg.camera ? 1.3 : 0.2, dur = endT + pull + Math.max(0, Math.min(10, +cfg.hold || 0)) + 0.3;
     const line = vert ? W * 0.5 : H * 0.56;
     let gap2 = Infinity; for (let i = 0; i + 2 < n; i++) gap2 = Math.min(gap2, pos[i + 2] - pos[i]);
-    const cardW = vert ? W * 0.38 : cardWide, wl = pos[0] - cardW / 2 - 44 * u, wr = pos[n - 1] + cardW / 2 + 44 * u;
-    const zAll = Math.min(1.3, W / (wr - wl)), zIn = vert ? 1.08 : Math.max(zAll, 1.3);
-    cp = { wl, wr, zAll, zIn, fsY: (vert ? 52 : 62) * u, fsL: (vert ? 33 : 38) * u, u, vert, st, n, pos, T, Hs, Ss, SEG, HOLD, START, endT, pull, dur, line, s0, s1, cardW, mk: E.COLOURS[cfg.markerColour] || '#f5821f', tag: E.COLOURS[cfg.tagColour] || '#e3302c' };
+    const vk = vert ? cl(gap2 / (270 * u), 0.8, 1) : 1, cardW = vert ? W * 0.39 : cardWide, wl = pos[0] - cardW / 2 - 44 * u, wr = pos[n - 1] + cardW / 2 + 44 * u;
+    const zAll = Math.min(1.3, W / (wr - wl)), zIn = vert ? 1.03 : Math.max(zAll, 1.3);
+    cp = { wl, wr, zAll, zIn, fsY: (vert ? 58 * vk : 62) * u, fsL: (vert ? 41 * vk : 38) * u, u, vert, st, n, pos, T, Hs, Ss, SEG, HOLD, START, endT, pull, dur, line, s0, s1, cardW, mk: E.COLOURS[cfg.markerColour] || '#f5821f', tag: E.COLOURS[cfg.tagColour] || '#e3302c' };
     ck = key; return cp;
   }
   const duration = (cfg, look) => { const { W, H } = E.dims(look.format); return plan(cfg, look, W, H).dur; };
@@ -75,8 +75,9 @@ const Timeline = (() => {
     ctx.save(); ctx.translate(7 * u, 7 * u); seg(a, hs); ctx.strokeStyle = C.shadow; ctx.lineWidth = 28 * u; ctx.stroke(); ctx.restore();
     seg(a, hs); ctx.strokeStyle = C.ink; ctx.lineWidth = 28 * u; ctx.stroke(); seg(a, hs); ctx.strokeStyle = C.paper; ctx.lineWidth = 15 * u; ctx.stroke();
     ctx.setLineDash([2 * u, 28 * u]); seg(hs + 24 * u, b); ctx.strokeStyle = look.transparent ? 'rgba(13,20,32,0.35)' : 'rgba(244,238,223,0.4)'; ctx.lineWidth = 9 * u; ctx.stroke(); ctx.setLineDash([]);
-    // Cards
-    p.st.forEach((s, i) => { const q = (t - p.T[i]) / 0.9; if (q > 0) card(ctx, p, s, i, q, C, u, XY, focus(p, i, t)); });
+    // Cards (upright, one that scrolls up under the title fades out on its way rather than being half covered)
+    const ttl = p.vert && String(cfg.title || '').trim() ? 0.108 * H : -1e9;
+    p.st.forEach((s, i) => { const q = (t - p.T[i]) / 0.9; if (q > 0) { const sy = (p.pos[i] - 92 * u - fy) * z + H / 2, av = ttl < 0 ? 1 : ease.io3((sy - ttl + 46 * u) / (46 * u)); if (av <= 0.004) return; ctx.save(); ctx.globalAlpha *= av; card(ctx, p, s, i, q, C, u, XY, focus(p, i, t)); ctx.restore(); } });
     // Markers
     p.st.forEach((s, i) => {
       const [x, y] = XY(p.pos[i]), k = spring((t - p.T[i] + 0.05) * 1.3, 6.5, 10), r = 22 * u; ctx.save(); ctx.translate(x, y);
