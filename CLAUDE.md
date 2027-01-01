@@ -140,6 +140,51 @@ git add -A && git commit && git push origin main
   `poseOf` (`dev/story/d.js`). `dev/tests/joints.js` tracks every joint of every action frame by frame and lists jumps; run it
   after touching poses (it uses the `Story._pose`, `_figure` and `_plan` test hooks).
 
+## The animation review and editing with Claude (1 January 2027; branch `opus56`)
+
+He asked (1 January 2027): "I want you to carry out a full review of all the animations on the programme. This includes the avatar
+animator. Now you are opus 5.6, I want you to upgrade to opus 5.6 quality. Do this accross the entire programme. Also, you are
+now really good at video editing. I want you to set up the main editor to be extremely claude friendly, and make it easy for you
+to edit and animate an entire video on the timeline to a professional standard." Read as: look at every animation, fix what falls
+short, keep every clip's length and what he has approved; and give Claude a way to cut a whole video on his timeline.
+
+### Editing a whole video
+**Read `dev/claude/EDITING.md` first: it is the guide to doing it.** In short: a video is one written edit sheet (shots that start
+on his words, what each shows, movement, lettering, captions, sounds), `PatterClaude` (`src/claude.js`) turns it into ordinary clips,
+layers and tracks, reads a timeline back and looks it over. From the repo: `dev/claude/edit.py` (words, make, sheet, frame,
+render). In the app: the Video tab's project panel, **Edit with Claude** (copies his video as text with the guide in it for any
+Claude chat; he pastes the edit back; one undo takes it off).
+* New in the editor and useful by hand too: **Titles** (`src/titles.js`: headline, name strap, big figure, quote, chapter card, points;
+  comic or clean) and **Captions** (every word of the voice timed by the listener, three styles, a fixed word keeps its time,
+  swearing as said or with stars) under Text. They are layer kinds (`title`, `captions`) that plug into `Layers.TYPES` through `Layers.ext`.
+* **Sound effects are real recordings** now (`src/sfx.js`, made by `dev/sfx/make.py` from CC0 recordings in `dev/sfx/src`, credits in
+  `dev/sfx/NOTICE.md`, 31 of them, 275 KB in the app). He called the intro's made up sounds artificial, and these were the same kind. Videos that
+  used an old one keep it (it is a file in their project). An effect's id is `builtin-sfx-key`, so projects open with their sounds anywhere.
+* `findMine` (app.js): a project from Claude names his files; the ones on his computer are found by name as it opens, his puppet and
+  voice too. The export mix catches its last peaks (`mix` in cut_audio.js; nothing leaves over -0.5 dB).
+* A voice put on by a sheet is brought to -14.5 LUFS by measuring the mix, and his pauses are found in the sound itself.
+
+### The animations: what was wrong and what it is now
+Lengths and the moments things land are as they were (checked tab by tab), so videos cut to them stay in step.
+* **Charts**: lettering a third bigger (phones); scales count in whole steps (they read 3, 5, 8, 10, 13); names too wide lean, so every bar
+  keeps its name (every other one was dropped); short bars lit from the top; the other bars step back while a callout lands and
+  the callout always sits above its bar; a donut wedge that came out wrong. Classic charts untouched.
+* **Timeline**: the line is as long as its cards need, the last shot holds every card whole, upright cards are bigger and fade as they pass
+  under the title. **Pictogram**: bigger key, full rows. **Title banner** bigger everywhere.
+* **Map, Flights, Flyover**: soft light and a glow on the globe (it was a hard edged crescent), better framing, names and flags that do
+  not pile up, a redrawn plane that rides round the globe to far places. Czechia was blank in the EU example (`ALSO` names in geodata.js).
+* **Story**: new camera `film` for new stories (sees the place, goes in on whoever acts, comes wide before the end); old ones keep theirs.
+* **His character**: he moves his whole body now (`planStance`: leans in on what matters, sits back, shifts as thoughts change, his
+  hands staying planted on the desk), on top of the face and hands as he approved them. `cfg.body: 'still'` turns it off. In his own tab the desk
+  runs to the edges of the picture and there is a pool of light behind him. **The hands were not changed.**
+* **Transitions**: the old simple zooms no longer show the picture's edges. Effects: invert reaches full.
+* Looked at and left alone: the professional transitions, Newspaper, B roll, Studio, the intro.
+* Frame times at full HD here are the same as before or a little less on every tab, except Flights on its example (85 to 100 ms: it shows more
+  of the globe for longer). The globe's light is painted once (`LIT`) and laid on.
+* Comparing his character between builds: link `tmp_heard_me.json` into the old build too, or it plays from the sound alone and the hands differ.
+* Tools: `dev/claude/look.py`, `charts.py` (see EDITING.md); tests `claude_ui.py` (26 steps), `titles_damaged.py`. `tests/cut_ui.py` and
+  friends need `dev/tmp_cut/` (ffmpeg, VP9).
+
 ## Layout: one frame for every tab
 
 He asked for fewer, bigger tabs and then for the whole app to be tidy, professional and easy (November 2026). Every tab uses
@@ -673,7 +718,7 @@ standard and as easy to use.
   and `video2.py`. They read fixtures from `dev/tmp_cut/` (gitignored): make them with ffmpeg as VP9 plus Opus MP4 (headless
   Chromium has no H.264 or AAC), e.g. `long.mp4` 6 s 640x360 30 fps with a 500 Hz tone, `vp9opus.mp4`, `red.png`,
   `tone.mp3`. Software WebGL makes grading look slow in headless timings; on his PC it is a millisecond or two.
-* When he sends a script, build it as a Video tab project: one clip per beat (Story scenes for sketches, charts, maps,
+* **To cut a whole video, use `dev/claude/edit.py` and read `dev/claude/EDITING.md`** (January 2027). When he sends a script, build it as a Video tab project: one clip per beat (Story scenes for sketches, charts, maps,
   newspapers where they fit), a "You in the studio" part (kind `avatar`) for every line marked [ME], new drawings as a pack. Hand it over as a
   .patter.json project file plus an MP4 preview. His own footage isn't in project files: clips keep `file` so he can relink.
 

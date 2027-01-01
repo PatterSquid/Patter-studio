@@ -110,15 +110,19 @@ const Globe = (() => {
   /* Light on the ball: day side up and to the left, a soft edge into the night side, and a thin bright rim of air where the
      light comes from (it was a flat crescent whose two arcs were joined by straight lines, so it had corners, and a hard
      white oval). Only drawn while an edge of the globe is anywhere near the picture: close in there is nothing to round. */
+  let LIT = null;
   function shade(ctx, cx, cy, R, W, H, u) {
     const far = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)), near = cl((far * 1.5 - R) / (far * 0.6), 0, 1); if (near <= 0.01) return;
-    const lx = cx - R * 0.42, ly = cy - R * 0.46; let g = ctx.createRadialGradient(lx, ly, R * 0.5, lx, ly, R * 1.62);
-    [[0, 0], [0.42, 0.05], [0.6, 0.16], [0.76, 0.32], [0.9, 0.5], [1, 0.58]].forEach(([o, a]) => g.addColorStop(o, `rgba(6,16,48,${(a * near).toFixed(3)})`)); ctx.fillStyle = g; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
-    g = ctx.createRadialGradient(lx, ly, 0, lx, ly, R * 0.95); g.addColorStop(0, `rgba(255,255,255,${0.2 * near})`); g.addColorStop(0.35, `rgba(255,255,255,${0.1 * near})`); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
-    const ox = cx + R * 0.085, oy = cy + R * 0.095; g = ctx.createRadialGradient(ox, oy, R * 0.97, ox, oy, R * 1.13); g.addColorStop(0, 'rgba(190,226,255,0)'); g.addColorStop(1, `rgba(200,232,255,${0.62 * near})`); ctx.fillStyle = g; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+    // the three washes of light are the same at every size, so they are painted together once and laid on as one picture
+    if (!LIT) { const N = 1024, r = N / 2; LIT = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(N, N) : Object.assign(document.createElement('canvas'), { width: N, height: N }); const q = LIT.getContext('2d'), lx = r - r * 0.42, ly = r - r * 0.46; let g = q.createRadialGradient(lx, ly, r * 0.5, lx, ly, r * 1.62);
+      [[0, 0], [0.42, 0.05], [0.6, 0.16], [0.76, 0.32], [0.9, 0.5], [1, 0.58]].forEach(([o, a]) => g.addColorStop(o, `rgba(6,16,48,${a})`)); q.fillStyle = g; q.fillRect(0, 0, N, N);
+      g = q.createRadialGradient(lx, ly, 0, lx, ly, r * 0.95); g.addColorStop(0, 'rgba(255,255,255,0.2)'); g.addColorStop(0.35, 'rgba(255,255,255,0.1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = g; q.fillRect(0, 0, N, N);
+      const ox = r + r * 0.085, oy = r + r * 0.095; g = q.createRadialGradient(ox, oy, r * 0.97, ox, oy, r * 1.13); g.addColorStop(0, 'rgba(190,226,255,0)'); g.addColorStop(1, 'rgba(200,232,255,0.62)'); q.fillStyle = g; q.fillRect(0, 0, N, N); }
+    const x0 = Math.max(0, cx - R), y0 = Math.max(0, cy - R), x1 = Math.min(W, cx + R), y1 = Math.min(H, cy + R), f = 1024 / (2 * R); if (x1 - x0 < 1 || y1 - y0 < 1) return;
+    ctx.save(); ctx.globalAlpha *= near; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; ctx.drawImage(LIT, (x0 - cx + R) * f, (y0 - cy + R) * f, (x1 - x0) * f, (y1 - y0) * f, x0, y0, x1 - x0, y1 - y0); ctx.restore();
   }
   // A breath of air round the ball, laid down before it
-  function halo(ctx, cx, cy, R, W, H) { if (R > Math.hypot(W, H) * 0.62) return; const g = ctx.createRadialGradient(cx, cy, R * 0.97, cx, cy, R * 1.2); g.addColorStop(0, 'rgba(150,205,255,0.42)'); g.addColorStop(0.35, 'rgba(150,205,255,0.16)'); g.addColorStop(1, 'rgba(150,205,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R * 1.2, 0, 7); ctx.fill(); }
+  function halo(ctx, cx, cy, R, W, H) { if (R > Math.hypot(W, H) * 0.62) return; const g = ctx.createRadialGradient(cx, cy, R * 0.97, cx, cy, R * 1.2); g.addColorStop(0, 'rgba(150,205,255,0.42)'); g.addColorStop(0.35, 'rgba(150,205,255,0.16)'); g.addColorStop(1, 'rgba(150,205,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R * 1.2, 0, Math.PI * 2); ctx.arc(cx, cy, R * 0.96, 0, Math.PI * 2, true); ctx.fill('evenodd'); }
   /* The best side of the world to look at several places from: the middle of the smallest cap that holds them all. The
      average of the places (camForPoints, still used for how long each move takes, so no clip changes length) put the
      furthest one round the back: Scotland to the States, Spain and Australia ended with Australia out of sight. */
