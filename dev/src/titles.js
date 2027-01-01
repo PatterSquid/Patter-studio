@@ -72,7 +72,7 @@ const Titles = (() => {
   /* ---------- captions ----------
      words: [[word, start, end], ...] in seconds from the layer's start. Split into short lines at pauses and punctuation;
      the line is up from its first word until the next line (or a beat after its last word when there is a pause). */
-  const CAPS = { pop: { name: 'Big and punchy', max: 18, words: 4, size: 104 }, clean: { name: 'Clean subtitles', max: 42, words: 9, size: 54 }, bar: { name: 'On a red bar', max: 26, words: 5, size: 76 } };
+  const CAPS = { pop: { name: 'Big and punchy', max: 18, words: 4, size: 104 }, clean: { name: 'Clean subtitles', max: 42, words: 9, size: 60 }, bar: { name: 'On a red bar', max: 26, words: 5, size: 76 } };
   const SWEAR = /^(f+u+c+k\w*|c+u+n+t\w*|sh[i1]t\w*|shite\w*|bastard\w*|wank\w*|prick\w*|bawbag\w*|arse\w*|pish\w*|dick\w*|cock\w*|twat\w*|bollock\w*)/i;
   const soft = w => { const m = /^([^a-z]*)([a-z']+)(.*)$/i.exec(w); return m && SWEAR.test(m[2]) ? m[1] + m[2][0] + '*'.repeat(Math.max(1, m[2].length - 2)) + (m[2].length > 2 ? m[2].slice(-1) : '') + m[3] : w; };
   const chunkMap = new WeakMap();

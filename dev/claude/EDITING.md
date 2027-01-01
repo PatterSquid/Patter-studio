@@ -28,20 +28,24 @@ app's **Edit with Claude** copies, so a Claude in any chat can cut his video: he
 
 From Python: `async with edit.session('JOB') as s: r = await s.make(sheet); await s.sheet('x.jpg'); await s.draw([3.2], 1920)`.
 
-## What makes it look professional
+## His style: slow, smooth, in sections
 
-* Cut on his words: `"at": "the words"`. Put the picture of a thing on the word for it, not before.
-* `"voice": {"tighten": 0.3}` closes the pauses (found in the sound itself, so words are never clipped). His talking shots are cut at
-  the same places so his mouth matches, every other piece a little closer: jump cuts that look meant.
-* Something changes every two to five seconds. Him, then a graphic, then him closer. `"zoom": "word"` for a hit, `"move": "in"` for a
-  slow push. `check` says where the picture stands still.
-* He sits in the middle: `"him": "right"` and lettering on the left (x about 0.22), never over his face.
-* Captions: `pop` for his channel. They stand aside by themselves for charts and newspapers.
-* Transitions are for a change of place. Most cuts are straight.
-* Few sounds, on things that land (-10 dB or lower). None on transitions, no rain, no music unless he asks.
-* A tab clip starts with its own way in: for a short shot start part way (`"from": 0.35` newspaper, `0.5` chart, about `3.9` at speed
-  1.5 for a map that should already be over the country). Tie what happens in a chalk story to his words: `"start": "@the words"`.
-* The same sheet works upright: `"format": "9:16"`. Cut it to the best minute with `"length"` and fewer shots.
+The first sample (27 shots in 51 s, pauses closed up, zooms on words, a whoosh) got: "your editing style is all over the place. It's
+way too quick and jumpy. We'd like it to be slower paced, smoother and more sectioned. But, it does look good, its just not the
+right style". So this is the default now (`"style": "fast"` is the old way, only if he asks):
+
+* **Sections.** Two to five parts. `"section": "The title"` on the shot that opens one: a card on the same paper as the charts ("Part one",
+  the title) for 3 s, and the voice waits for it (parted in the quiet before those words: `breaks` in `voiceOf`).
+* **Long shots**: five to ten seconds, one picture for a whole thought. The same minute is 9 shots and 3 cards now. `check` marks any under 2.6 s.
+* **Everything dissolves** into the next by itself. No whips, glitches, punches. `"in": "cut"` for a plain cut.
+* **One slow drift** a shot (4.5 in a hundred), put on by itself. A `zoom` eases in over 1.3 s; at most one a part.
+* **His own timing**: no `tighten`, so no jump cuts in him.
+* Graphics at their own speed, started a sentence early, left up to be read.
+* Captions `clean`. A few quiet sounds (-16 dB) where something lands; none on joins, no rain, no music unless he asks.
+* He is the presenter: come back to him between graphics. He sits in the middle, so lettering goes beside him: a `zoom` with `"focus": [0.37, 0.4]`,
+  size 1.34 puts him right, lettering at x about 0.18, then `"to"` lets the camera drift back. Never over his face.
+* Tie what happens in a chalk story to his words: `"start": "@the words"`.
+* Upright: `"format": "9:16"`, the best minute, `"length"`.
 
 ## Files
 

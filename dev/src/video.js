@@ -129,6 +129,7 @@ const Video = (() => {
   const scr = {}; function scratch(name, w, h) { w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h)); let c = scr[name]; if (!c || c.width !== w || c.height !== h) c = scr[name] = mk(w, h); const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.filter = 'none'; g.clearRect(0, 0, w, h); return c; }
   // The picture a clip shows at a moment (and its size, and how far round it must be turned)
   function source(it, local, look, W, H, env, slot) {
+    if (it.kind === 'colour' && it.paper) { const k = env && env.k || 1, c = scratch('paper' + (slot || '') + it.id.slice(-3), W * k, H * k), g = c.getContext('2d'), L = lookFor(it, look); g.setTransform(k, 0, 0, k, 0, 0); E.drawBg(g, E.palette(L), Object.assign({}, L, { transparent: false }), W, H, local * -5, local * -2); return { img: c, w: c.width, h: c.height, rot: 0, full: true }; }   // the paper the charts and maps are on, drifting
     if (it.kind === 'colour') return { colour: typeof it.fill === 'string' ? it.fill : typeof it.col === 'string' ? it.col : '#000000', w: W, h: H };   // fill (older cards kept it in col)
     if (it.kind === 'media') {
       const m = M(it.asset); if (!m) return { missing: it.file || it.name || 'footage', w: W, h: H };

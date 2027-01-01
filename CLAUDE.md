@@ -154,6 +154,10 @@ on his words, what each shows, movement, lettering, captions, sounds), `PatterCl
 layers and tracks, reads a timeline back and looks it over. From the repo: `dev/claude/edit.py` (words, make, sheet, frame,
 render). In the app: the Video tab's project panel, **Edit with Claude** (copies his video as text with the guide in it for any
 Claude chat; he pastes the edit back; one undo takes it off).
+* **His editing style is slow, smooth and in sections** (his answer to the first sample, the same evening: "way too quick and jumpy. We'd like
+  it to be slower paced, smoother and more sectioned. But, it does look good"). It is the default of every sheet (`C.calm` in claude.js,
+  `cfg.pace`), of `check` and of the guide the app copies; `"style": "fast"` is the old way. He was sent the same minute cut again
+  (`Sample edit of your voiceover.mp4`: 3 parts, 9 shots, 70 s). He liked the animations ("This is great bro").
 * New in the editor and useful by hand too: **Titles** (`src/titles.js`: headline, name strap, big figure, quote, chapter card, points;
   comic or clean) and **Captions** (every word of the voice timed by the listener, three styles, a fixed word keeps its time,
   swearing as said or with stars) under Text. They are layer kinds (`title`, `captions`) that plug into `Layers.TYPES` through `Layers.ext`.
@@ -182,7 +186,7 @@ Lengths and the moments things land are as they were (checked tab by tab), so vi
 * Frame times at full HD here are the same as before or a little less on every tab, except Flights on its example (85 to 100 ms: it shows more
   of the globe for longer). The globe's light is painted once (`LIT`) and laid on.
 * Comparing his character between builds: link `tmp_heard_me.json` into the old build too, or it plays from the sound alone and the hands differ.
-* Tools: `dev/claude/look.py`, `charts.py` (see EDITING.md); tests `claude_ui.py` (26 steps), `titles_damaged.py`. `tests/cut_ui.py` and
+* Tools: `dev/claude/look.py`, `charts.py` (see EDITING.md); tests `claude_ui.py` (29 steps), `titles_damaged.py`. `tests/cut_ui.py` and
   friends need `dev/tmp_cut/` (ffmpeg, VP9).
 
 ## Layout: one frame for every tab
