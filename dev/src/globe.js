@@ -23,7 +23,7 @@ const Globe = (() => {
     // How far the country reaches from its centre, so the colour fill grows to cover all of it (Alaska, islands and all)
     let reach = 0; polys.forEach(p => p.forEach(r => r.forEach(q => { const dd = d3.geoDistance(q, c); if (dd > reach) reach = dd; })));
     const lo = f.name ? GeoData.findLo(f.name) : null, hi = rings(f), lr = lo && lo !== f ? rings(lo) : hi;
-    const out = { f, lo: lo || f, c, bw, bh, reach: Math.min(reach, Math.PI / 2), ring: hi.ring, lens: hi.lens, others: hi.others, hiR: hi, loR: lr }; prepCache.set(f, out); return out;
+    const out = { f, main: bp, lo: lo || f, c, bw, bh, reach: Math.min(reach, Math.PI / 2), ring: hi.ring, lens: hi.lens, others: hi.others, hiR: hi, loR: lr }; prepCache.set(f, out); return out;
   }
   function camForCountry(P, W, H, fill = 0.55) { return { lon: P.c[0], lat: P.c[1], k: cl(Math.min(W * fill / (P.bw * R0(W, H)), H * fill / (P.bh * R0(W, H))), 1.05, 16) }; }
   function camForPoints(pts, W, H, pad = 0.72) {
@@ -87,7 +87,7 @@ const Globe = (() => {
   const withM = (ctx, m, fn) => { if (!m) return fn(); ctx.save(); ctx.transform(m[0], 0, 0, m[0], m[1], m[2]); fn(m[0]); ctx.restore(); };
   function drawGlobe(ctx, W, H, proj, C, look, u) {
     const path = d3.geoPath(proj, ctx), [cx, cy] = proj.translate(), R = proj.scale(), land = GeoData.state.land;
-    ctx.fillStyle = C.shadow; ctx.beginPath(); ctx.arc(cx + R * 0.045 + 4 * u, cy + R * 0.045 + 4 * u, R, 0, 7); ctx.fill();
+    halo(ctx, cx, cy, R, W, H); ctx.fillStyle = C.shadow; ctx.beginPath(); ctx.arc(cx + R * 0.045 + 4 * u, cy + R * 0.045 + 4 * u, R, 0, 7); ctx.fill();
     ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.clip();
     ctx.fillStyle = seaPat(ctx, SEA[look.scheme] || SEA.saltire, u); ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
     // The lighter map is used for the preview, and in the export whenever the globe is small enough that the extra detail can't be seen
@@ -104,10 +104,38 @@ const Globe = (() => {
       withM(ctx, m, () => { ctx.lineJoin = 'round'; ctx.strokeStyle = C.ink; ctx.lineWidth = 5 * u / k; ctx.stroke(lp); ctx.fillStyle = C.paper; ctx.fill(lp);
         ctx.strokeStyle = 'rgba(13,20,32,0.38)'; ctx.lineWidth = 1.2 * u / k; ctx.stroke(lp); });
     }
-    ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.arc(cx - R * 0.22, cy - R * 0.24, R * 1.08, 0, 7, true); ctx.fillStyle = 'rgba(8,20,55,0.3)'; ctx.fill();
-    ctx.beginPath(); ctx.ellipse(cx - R * 0.48, cy - R * 0.52, R * 0.2, R * 0.11, -0.7, 0, 7); ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fill();
-    ctx.restore();
+    shade(ctx, cx, cy, R, W, H, u); ctx.restore();
     return path;
+  }
+  /* Light on the ball: day side up and to the left, a soft edge into the night side, and a thin bright rim of air where the
+     light comes from (it was a flat crescent whose two arcs were joined by straight lines, so it had corners, and a hard
+     white oval). Only drawn while an edge of the globe is anywhere near the picture: close in there is nothing to round. */
+  function shade(ctx, cx, cy, R, W, H, u) {
+    const far = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)), near = cl((far * 1.5 - R) / (far * 0.6), 0, 1); if (near <= 0.01) return;
+    const lx = cx - R * 0.42, ly = cy - R * 0.46; let g = ctx.createRadialGradient(lx, ly, R * 0.5, lx, ly, R * 1.62);
+    [[0, 0], [0.42, 0.05], [0.6, 0.16], [0.76, 0.32], [0.9, 0.5], [1, 0.58]].forEach(([o, a]) => g.addColorStop(o, `rgba(6,16,48,${(a * near).toFixed(3)})`)); ctx.fillStyle = g; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+    g = ctx.createRadialGradient(lx, ly, 0, lx, ly, R * 0.95); g.addColorStop(0, `rgba(255,255,255,${0.2 * near})`); g.addColorStop(0.35, `rgba(255,255,255,${0.1 * near})`); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+    const ox = cx + R * 0.085, oy = cy + R * 0.095; g = ctx.createRadialGradient(ox, oy, R * 0.97, ox, oy, R * 1.13); g.addColorStop(0, 'rgba(190,226,255,0)'); g.addColorStop(1, `rgba(200,232,255,${0.62 * near})`); ctx.fillStyle = g; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+  }
+  // A breath of air round the ball, laid down before it
+  function halo(ctx, cx, cy, R, W, H) { if (R > Math.hypot(W, H) * 0.62) return; const g = ctx.createRadialGradient(cx, cy, R * 0.97, cx, cy, R * 1.2); g.addColorStop(0, 'rgba(150,205,255,0.42)'); g.addColorStop(0.35, 'rgba(150,205,255,0.16)'); g.addColorStop(1, 'rgba(150,205,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R * 1.2, 0, 7); ctx.fill(); }
+  /* The best side of the world to look at several places from: the middle of the smallest cap that holds them all. The
+     average of the places (camForPoints, still used for how long each move takes, so no clip changes length) put the
+     furthest one round the back: Scotland to the States, Spain and Australia ended with Australia out of sight. */
+  function camForAll(pts, W, H, pad = 0.9, kMin = 1.02) {
+    if (pts.length < 2) return camForPoints(pts, W, H, pad);
+    const V = pts.map(p => { const a = p[0] * Math.PI / 180, b = p[1] * Math.PI / 180; return [Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)]; }), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], nz = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+    let c = nz(V.reduce((a, v) => [a[0] + v[0], a[1] + v[1], a[2] + v[2]], [1e-6, 0, 1e-6]));
+    for (let i = 1; i < 400; i++) { let w = 0, m = 2; V.forEach((v, k) => { const d = dot(c, v); if (d < m) { m = d; w = k; } }); const s = 1 / (i + 1); c = nz([0, 1, 2].map(k => c[k] * (1 - s) + V[w][k] * s)); }
+    const lat = cl(Math.asin(cl(c[2], -1, 1)) * 180 / Math.PI, -52, 58), lon = Math.atan2(c[1], c[0]) * 180 / Math.PI, far = Math.acos(cl(Math.min(...V.map(v => dot(c, v))), -1, 1));
+    return { lon, lat, k: far >= Math.PI / 2 * 0.86 ? kMin : cl(pad * (W > H ? 1.12 : 1) / Math.sin(Math.max(0.02, far)), kMin, 12) };
+  }
+  /* When places are so far apart that no one side of the world shows them all: the side that shows the most of them well, the
+     first one always among them, and which ones are left round the back */
+  function bestSide(pts, W, H, pad, kMin, lead = 2.5) {
+    const see = (c, p) => { const x = (Math.cos(d3.geoDistance(c, p)) - 0.24) / 0.3; return ease.sine(cl(x, 0, 1)); }; let best = null;
+    for (let la = -40; la <= 56; la += 4) for (let lo = -180; lo < 180; lo += 5) { const c = [lo, la], s = pts.reduce((a, p, i) => a + see(c, p) * (i ? 1 : lead), 0) + 0.25 * Math.cos(d3.geoDistance(c, pts[0])); if (!best || s > best.s) best = { s, c }; }
+    const shown = pts.filter(p => see(best.c, p) > 0.35), hidden = pts.filter(p => see(best.c, p) <= 0.35), c = camForAll(shown, W, H, pad, kMin); return { cam: shown.length > 1 ? c : { lon: best.c[0], lat: best.c[1], k: kMin }, hidden };
   }
   // Skips countries that are behind the globe or off screen before projecting them.
   const boundCache = new WeakMap();
@@ -142,7 +170,8 @@ const Globe = (() => {
     }
     ctx.restore();
   }
-  function screenBox(proj, P, preview) { const b = d3.geoPath(proj).bounds(preview || proj.scale() < 640 * (proj._u || 1) ? P.lo : P.f); return isFinite(b[0][0]) ? b : null; }
+  // The box a name goes beside: the country's main body, so Spain's name sits by Spain and not below the Canaries
+  function screenBox(proj, P, preview, all) { const m = !all && P.main ? d3.geoPath(proj).bounds(P.main) : null; if (m && isFinite(m[0][0])) return m; const b = d3.geoPath(proj).bounds(preview || proj.scale() < 640 * (proj._u || 1) ? P.lo : P.f); return isFinite(b[0][0]) ? b : null; }
   /* Quality pass, November 2026 (same start times as before).
      pop: how a name label or a flag arrives, in seconds since its moment: up to a touch over its size and back, once (they
      used to ride a spring and rock three or four times).
@@ -232,10 +261,20 @@ const Globe = (() => {
     } else if (kind === 'arrow') {
       ctx.rotate(ang); E.arrow(ctx, size * 0.55, 0, 0, size * 1.1, col || C.accent2, C);
     } else {
-      ctx.rotate(ang); const s = size / 30, P = [[30, 0], [22, -3.6], [4, -4], [-6, -24], [-14, -24], [-8, -4], [-20, -4], [-26, -12], [-32, -12], [-28, 0], [-32, 12], [-26, 12], [-20, 4], [-8, 4], [-14, 24], [-6, 24], [4, 4], [22, 3.6]];
-      const sh = () => { ctx.beginPath(); P.forEach((p, i) => i ? ctx.lineTo(p[0] * s, p[1] * s) : ctx.moveTo(p[0] * s, p[1] * s)); ctx.closePath(); };
-      sh(); ctx.fillStyle = col || '#ffffff'; ctx.fill(); ctx.lineWidth = 4 * u; ctx.strokeStyle = C.ink; ctx.lineJoin = 'round'; ctx.stroke();
-      ctx.fillStyle = C.accent2; ctx.beginPath(); ctx.ellipse(10 * s, 0, 6 * s, 2.2 * s, 0, 0, 7); ctx.fill();
+      /* An airliner from above: a rounded body, swept wings with an engine under each, a coloured tail, the far side of it in
+         shade (the light comes from the top left whatever way it flies), and a slow roll so the wings are never dead level */
+      ctx.rotate(ang); const s = size / 30, roll = 1 - 0.1 * (0.5 + 0.5 * Math.sin(t * 1.9)), ink = C.ink, lw = 3.6 * u, up = Math.cos(ang) >= 0 ? 1 : -1; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      const poly = (pts, sy) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0] * s, p[1] * s * sy) : ctx.moveTo(p[0] * s, p[1] * s * sy)); ctx.closePath(); };
+      const wing = [[9, 2], [-7, 25.5], [-12.5, 26.5], [-12.5, 24], [-5.5, 2]], tail = [[-19, 1.5], [-27, 11], [-31, 11.5], [-30.5, 9], [-27.5, 1]], body0 = col || '#ffffff';
+      const side = sy => { const dark = sy * up > 0; poly(tail, sy); ctx.fillStyle = C.accent2; ctx.fill(); if (dark) { ctx.fillStyle = 'rgba(10,18,40,0.25)'; ctx.fill(); } ctx.lineWidth = lw; ctx.strokeStyle = ink; ctx.stroke();
+        ctx.save(); ctx.translate(2.5 * s, 11.5 * s * sy); ctx.beginPath(); ctx.ellipse(0, 0, 4.6 * s, 2.1 * s, 0, 0, 7); ctx.fillStyle = '#c3ccd8'; ctx.fill(); ctx.lineWidth = lw * 0.85; ctx.stroke(); ctx.restore();
+        poly(wing, sy * roll); ctx.fillStyle = body0; ctx.fill(); ctx.fillStyle = dark ? 'rgba(20,36,70,0.24)' : 'rgba(20,36,70,0.07)'; ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-8 * s, 21.5 * s * sy * roll); ctx.lineTo(-4.2 * s, 7 * s * sy * roll); ctx.lineWidth = 1.6 * u; ctx.strokeStyle = 'rgba(13,20,32,0.35)'; ctx.stroke(); ctx.strokeStyle = ink; };
+      side(1); side(-1);
+      const fus = () => { ctx.beginPath(); ctx.moveTo(32 * s, 0); ctx.bezierCurveTo(30 * s, -3.4 * s, 24 * s, -4.3 * s, 17 * s, -4.3 * s); ctx.lineTo(-12 * s, -4 * s); ctx.bezierCurveTo(-22 * s, -3.4 * s, -29 * s, -1.6 * s, -32 * s, 0); ctx.bezierCurveTo(-29 * s, 1.6 * s, -22 * s, 3.4 * s, -12 * s, 4 * s); ctx.lineTo(17 * s, 4.3 * s); ctx.bezierCurveTo(24 * s, 4.3 * s, 30 * s, 3.4 * s, 32 * s, 0); ctx.closePath(); };
+      fus(); ctx.fillStyle = body0; ctx.fill(); ctx.save(); fus(); ctx.clip(); ctx.fillStyle = 'rgba(20,36,70,0.2)'; ctx.fillRect(-34 * s, up > 0 ? 1 * s : -5 * s, 68 * s, 4 * s);
+      ctx.fillStyle = '#27344c'; ctx.beginPath(); ctx.moveTo(28.6 * s, -3.4 * s); ctx.quadraticCurveTo(25.4 * s, 0, 28.6 * s, 3.4 * s); ctx.lineTo(25 * s, 4.4 * s); ctx.quadraticCurveTo(21.6 * s, 0, 25 * s, -4.4 * s); ctx.closePath(); ctx.fill(); ctx.restore();
+      fus(); ctx.lineWidth = lw; ctx.strokeStyle = ink; ctx.stroke(); ctx.beginPath(); ctx.moveTo(-20 * s, 0); ctx.lineTo(-32.5 * s, 0); ctx.lineWidth = 2.6 * s; ctx.strokeStyle = C.accent2; ctx.stroke(); ctx.lineWidth = 1.2 * u; ctx.strokeStyle = ink; ctx.stroke();
     }
     ctx.restore();
   }
@@ -244,5 +283,5 @@ const Globe = (() => {
     E.drawBg(ctx, C, look, W, H, 0, 0, false); const st = GeoData.state; ctx.fillStyle = look.transparent ? '#333' : '#fff'; ctx.font = fl(34 * u); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(st.status === 'error' ? st.error : 'Loading the world map…', W / 2, H / 2);
   }
-  return { pop, smooth, placeLabels, labelFade, projection, prep, camForCountry, camForPoints, flight, drawGlobe, outline, country, screenBox, pin, area, label, vehicle, shadowBlob, visible, partial, loading, R0 };
+  return { pop, smooth, placeLabels, labelFade, projection, prep, camForCountry, camForPoints, camForAll, bestSide, flight, drawGlobe, outline, country, screenBox, pin, area, label, vehicle, shadowBlob, visible, partial, loading, R0 };
 })();

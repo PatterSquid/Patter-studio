@@ -99,9 +99,19 @@ const Flyover = (() => {
       if (mode === 'text') { const tx = String(s.s.text || '').trim(); if (!tx) return; let best = s.fs[0]; s.fs.forEach(f => { if (geo(f).P.reduce((a, p) => a + p.area, 0) > geo(best).P.reduce((a, p) => a + p.area, 0)) best = f; }); labels.push({ t0: s.at, end: s.at + s.dur, text: tx, f: best, alt: s.s.act === 'drain' }); }
       else s.fs.forEach((f, k) => labels.push({ t0: s.at + k * 0.2, end: s.at + s.dur, text: f.name, f, alt: s.s.act === 'drain' })); });
     const years = stops.filter(s => s.year !== null);
+    /* Flags that would sit on top of each other (Belgium, Luxembourg, the Netherlands) get longer poles or hang the other way,
+       and none hangs off the side: worked out once a stop, from where the camera comes to rest, so nothing shifts about */
+    stops.forEach(s => { const mine = labels.filter(l => l.t0 >= s.at - 1e-6 && l.t0 < s.at + s.dur && s.fs.includes(l.f) && l.end === s.at + s.dur); if (!mine.length) return;
+      const tt = s.at + Math.min(1.4, s.dur * 0.5), cam = camAt({ keys: Kk, wide, pitch }, tt, look), pr = makeProj(cam, W, H), us = Math.min(W, H) / 1080, Zc = cam.z * pr.sc, put = [], m = measure();
+      mine.map(l => { const lp = labelPt(l.f), q = pr(lp[0], lp[1], 15); return { l, q }; }).sort((a, b) => b.q[1] - a.q[1]).forEach(({ l, q }) => {
+        const sc = q[2] * Math.sqrt(cl(Zc, 0.4, 4)) * 0.85 * us, fs = 40 * sc; m.font = E.fd(fs); const bw = m.measureText(String(l.text).toUpperCase()).width + fs * 0.8, bh = fs * 1.4; let pick = null;
+        for (const up of [1, 1.7, 2.4, 3.1, 3.8, 4.5]) { for (const dir of q[0] + bw > W - 24 * us ? [-1, 1] : [1, -1]) { const x0 = dir > 0 ? q[0] : q[0] - bw, y1 = q[1] - 92 * sc * up, r = [x0 - 6 * sc, y1 - bh - 6 * sc, x0 + bw + 6 * sc, y1 + 6 * sc];
+          if (r[0] < 10 * us || r[2] > W - 10 * us) continue; if (!put.some(o => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1])) { pick = { up, dir, r }; break; } } if (pick) break; }
+        if (pick) { l.up = pick.up; l.dir = pick.dir; put.push(pick.r); } }); });
     cp = { stops, framed, wide, keys: Kk, dur, pitch, ev, lf, labels, years, lo, all }; plans.set(key, cp); while (plans.size > 4) plans.delete(plans.keys().next().value); return cp;
   }
 
+  let mc = null; const measure = () => mc || (mc = (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(8, 8) : document.createElement('canvas')).getContext('2d'));
   // Smooth monotone curves through the camera keys: no dead stops between moves, and no overshooting past a stop
   function tangents(Kk) {
     if (Kk.tan) return Kk.tan; const n = Kk.length, T = [];
@@ -211,9 +221,9 @@ const Flyover = (() => {
     const L = p.labels.map(l => { const e = t - l.t0, out = 1 - ease.io3((t - l.end + 0.5) / 0.5); if (e < 0 || out <= 0) return null; const st = stateOf(p, l.f.name, t, cfg.older), lp = labelPt(l.f), q = pr(lp[0], lp[1], st ? Math.max(0, st.lift) : 0); return { l, e, out, q }; }).filter(Boolean).sort((a, b) => a.q[1] - b.q[1]);
     L.forEach(({ l, e, out, q }) => {
       const [x, y, k] = q; if (x < -200 || x > W + 200 || y < -100 || y > H + 300) return; const pop = Globe.pop(e), sc = k * Math.sqrt(cl(Z, 0.4, 4)) * 0.85 * pop * out * u; if (sc < 0.04) return;
-      const pole = 92 * sc, fs = 40 * sc, text = String(l.text).toUpperCase(); ctx.save(); ctx.translate(x, y); ctx.lineCap = 'round';
+      const pole = 92 * sc * (l.up || 1), fs = 40 * sc, text = String(l.text).toUpperCase(); ctx.save(); ctx.translate(x, y); ctx.lineCap = 'round';
       ctx.strokeStyle = C.ink; ctx.lineWidth = 5 * sc; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -pole); ctx.stroke(); ctx.fillStyle = C.ink; ctx.beginPath(); ctx.ellipse(0, 0, 9 * sc, 4 * sc, 0, 0, 7); ctx.fill();
-      ctx.font = E.fd(fs); const tw = ctx.measureText(text).width, bw = tw + fs * 0.8, bh = fs * 1.4; ctx.translate(0, -pole); ctx.rotate(Math.sin(t * 3 + x * 0.01) * 0.03);
+      ctx.font = E.fd(fs); const tw = ctx.measureText(text).width, bw = tw + fs * 0.8, bh = fs * 1.4; ctx.translate(0, -pole); ctx.rotate(Math.sin(t * 2.2 + x * 0.01) * 0.022); if (l.dir < 0) ctx.translate(-bw, 0);
       ctx.fillStyle = C.shadow; ctx.fillRect(5 * sc, -bh + 5 * sc, bw, bh); ctx.fillStyle = l.alt ? C.accent2 : C.paper; ctx.fillRect(0, -bh, bw, bh); ctx.lineWidth = 3 * sc; ctx.strokeRect(0, -bh, bw, bh);
       ctx.fillStyle = l.alt ? '#ffffff' : C.ink; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText(text, fs * 0.4, -bh / 2 + fs * 0.04); ctx.restore();
     });

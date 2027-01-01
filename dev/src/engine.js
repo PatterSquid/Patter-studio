@@ -356,7 +356,7 @@ const E = (() => {
   function title(ctx, text, t, W, H, C, u, y) {
     /* The title banner of the map, timeline and pictogram tabs. It used to swell up on a spring and rock several times; it
        now drops into place from just above, a touch big, and settles with one small rock (quality pass, November 2026). */
-    if (!text) return; const x = (t - 0.05) / 0.42; if (x <= 0) return; const e = ease.out3(x), T = String(text).toUpperCase(), fs0 = (H > W ? 52 : 48) * u;
+    if (!text) return; const x = (t - 0.05) / 0.42; if (x <= 0) return; const e = ease.out3(x), T = String(text).toUpperCase(), fs0 = (H > W ? 60 : 62) * u;   /* read on a phone: it was 48 */
     ctx.font = fd(fs0); const w = ctx.measureText(T).width + fs0 * 0.9, k = Math.min(1, W * 0.86 / w);
     ctx.save(); ctx.globalAlpha *= Math.min(1, x * 3.5);
     banner(ctx, T, W / 2, (y ?? H * (H > W ? 0.075 : 0.085)) - (1 - e) * 64 * u, fs0 * k, C.accent2, '#fff', C, (-2 - 5 * (1 - e)) * Math.PI / 180 + wob(t - 0.05 - 0.4, 0.016, 8, 19), 1 + 0.14 * (1 - e));

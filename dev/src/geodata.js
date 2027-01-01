@@ -84,8 +84,11 @@ const GeoData = (() => {
   // Back online: try the map again by itself (the map engine itself needs a reopen if it never loaded)
   if (typeof window !== 'undefined' && window.addEventListener && typeof document !== 'undefined') window.addEventListener('online', () => { if (state.status === 'error' && typeof d3 !== 'undefined') retry(); });
   function onChange(f) { listeners.push(f); }
-  function find(name) { return name ? state.byName[String(name).toLowerCase()] : null; }
-  function findLo(name) { return name && state.byNameLo ? state.byNameLo[String(name).toLowerCase()] : null; }
+  // Other names for the same place (the EU example asked for "Czechia", which the map calls the Czech Republic, so it was left blank)
+  const ALSO = { czechia: 'czech republic', usa: 'united states', us: 'united states', america: 'united states', 'united states of america': 'united states', uk: 'united kingdom', britain: 'united kingdom', 'great britain': 'united kingdom', holland: 'netherlands', 'the netherlands': 'netherlands', 'north macedonia': 'macedonia', turkiye: 'turkey', 'türkiye': 'turkey', burma: 'myanmar', 'ivory coast': "côte d'ivoire", swaziland: 'eswatini', uae: 'united arab emirates', 'republic of ireland': 'ireland', eire: 'ireland', drc: 'dr congo', 'timor leste': 'timor-leste', 'east timor': 'timor-leste' };
+  const look = (m, name) => { if (!m || !name) return null; const k = String(name).trim().toLowerCase(); if (m[k]) return m[k]; if (ALSO[k] && m[ALSO[k]]) return m[ALSO[k]]; for (const a in ALSO) if (ALSO[a] === k && m[a]) return m[a]; return null; };
+  function find(name) { return look(state.byName, name); }
+  function findLo(name) { return look(state.byNameLo, name); }
   function city(name) { return CITIES.find(c => c.name.toLowerCase() === String(name).toLowerCase()); }
   return { load, retry, onChange, find, findLo, city, CITIES, get state() { return state; }, get full() { return fullPromise; } };
 })();

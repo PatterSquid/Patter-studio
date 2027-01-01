@@ -44,6 +44,7 @@ const Flights = (() => {
     const segs = [], fit = H > W ? 0.85 : 0.95;
     const camOf = pl => pl.P ? Globe.camForCountry(pl.P, W, H, H > W ? 0.55 : 0.45) : { lon: pl.pt[0], lat: pl.pt[1], k: 6 };
     const frame = pls => { const pts = []; pls.forEach(pl => pts.push(...extentPts(pl))); if (pls.length === 1) return camOf(pls[0]); const c = Globe.camForPoints(pts, W, H, fit); c.k = Math.max(0.8, c.k * 0.86); return c; };
+    const see = pls => { if (pls.length === 1) return camOf(pls[0]); const c = Globe.camForAll(pls.flatMap(extentPts), W, H, fit * 0.86, H > W ? 1 : 1.08); return c; };   // what the camera shows; `frame` still says how long the moves take
     const medium = SURF[cfg.vehicle]; if (medium && typeof Routes !== 'undefined') routes.forEach(r => { r.path = Routes.route(endOf(r[0]), endOf(r[1]), medium, STYLE[cfg.vehicle]); if (r.path) warp(r, cfg.vehicle === 'car'); });
     const dist = r => r.path ? r.path.len : d3.geoDistance(r[0].pt, r[1].pt), flyDur = r => r.path ? cl((3.4 + r.roadLen * 57.3 * (cfg.vehicle === 'car' ? 0.1 : 0.06) + r.ferries * 1.6 + r.ships * 4.8) * sp, 4.5 * sp, 30 * sp) : cl((2.2 + dist(r) * 1.4) * sp, 2.6 * sp, 6 * sp);
     const pathPts = r => r.path ? [0.2, 0.4, 0.6, 0.8].map(r.path.at) : [];
@@ -62,7 +63,7 @@ const Flights = (() => {
         // Mid flight the shot widens and slides towards the middle of the route, so the whole arc is on screen while it's drawn
         const pc = [c[0] + lerp(oA[0], oB[0], s), c[1] + lerp(oA[1], oB[1], s)], cc = dip ? d3.geoInterpolate(pc, mid)(Math.pow(w, 1.5) * 0.75) : pc;
         return { lon: cc[0], lat: cc[1], k }; }; };
-    let t = 0, cam;
+    let t = 0, cam, owe = 0; const tail = Math.max(0, Math.min(10, +cfg.hold || 0)) + 0.4;
     const push = (dur, at) => { segs.push({ kind: 'fly', t0: t, dur, fl: { at } }); t += dur; };
     const hold = (dur, c) => { segs.push({ kind: 'hold', t0: t, dur, cam: c }); t += dur; cam = Object.assign({}, c, { k: c.k * 1.025 }); };
     const intro = c => { const s0 = { lon: c.lon - 12 / Math.max(1, c.k * 0.5), lat: c.lat - 3 / Math.max(1, c.k * 0.5), k: c.k * 0.55 }; push(1.2, q => { const e = ease.io4(q); return { lon: lerp(s0.lon, c.lon, e), lat: lerp(s0.lat, c.lat, e), k: lk(s0.k, c.k, e) }; }); cam = c; };
@@ -77,14 +78,20 @@ const Flights = (() => {
         r.start = t; r.D = E.tm(cfg, 'route:' + i) ?? flyDur(r); r.arrive = t + r.D; push(r.D, track(r, cam, B)); cam = B; hold(1.2 * sp, B);
       });
     } else {
-      const starts = cfg.mode === 'many-to-one' ? frame(F) : camOf(routes[0][0]), allC = frame([...new Set(routes.flatMap(r => r))]), ends = cfg.mode === 'many-to-one' ? camOf(routes[0][1]) : frame(T);
+      const every = [...new Set(routes.flatMap(r => r))], many = cfg.mode === 'many-to-one', starts = many ? see(F) : camOf(routes[0][0]), starts0 = many ? frame(F) : starts, allC0 = frame(every), ends0 = many ? camOf(routes[0][1]) : frame(T);
+      // places on opposite sides of the world cannot share a shot: show the side with most of them, then ride round to meet the rest as they land
+      const far = every.length > 2 ? Globe.bestSide((many ? [routes[0][1], ...F] : every).map(pl => pl.pt), W, H, fit * 0.86, H > W ? 1 : 1.08) : { hidden: [] }, round = far.hidden.length ? Globe.bestSide([...far.hidden, ...every.map(pl => pl.pt).filter(q => !far.hidden.includes(q))], W, H, fit * 0.86, H > W ? 1 : 1.08, 9).cam : null;
+      const allC = round ? far.cam : see(every), ends = many ? ends0 : allC;   // one to many ends on the shot that shows where they all came from and went
       intro(starts); const origin = t - 0.25; hold(1.0 * sp, starts);
       const launch = t; let last = launch; routes.forEach((r, i) => { r.origin = origin; r.start = launch + i * 0.3; r.D = E.tm(cfg, 'route:' + i) ?? flyDur(r); r.arrive = r.start + r.D; last = Math.max(last, r.arrive); });
-      const span = last - launch, out = Globe.flight(cam, allC);
-      const outD = Math.max(out.dur * 1.25, 2.2); push(outD, q => out.at(q)); cam = allC; if (span > outD) hold(span - outD, allC);
-      const back = Globe.flight(cam, ends); push(Math.max(1.4, back.dur), q => back.at(q)); hold(0.8 * sp, ends);
+      const span = last - launch, lean = c => Object.assign({}, c, { k: c.k * 1.025 }), out = Globe.flight(cam, allC);
+      const outD = Math.max(Globe.flight(lean(starts0), allC0).dur * 1.25, 2.2); if (round) { const all = Math.max(span, outD), a = Math.min(outD, all * 0.46), go = Globe.flight(allC, round); push(a, q => out.at(q)); push(all - a, q => go.at(cl((q - 0.16) / 0.62, 0, 1))); cam = round; }
+      else { push(outD, q => out.at(q)); cam = allC; if (span > outD) hold(span - outD, allC); }
+      // the last to land gets its moment before the camera comes back; the time is taken from the hold at the end
+      if (round) { owe = Math.min(1.35, Math.max(0, tail - 0.5)); hold(owe, cam); }
+      const back = Globe.flight(cam, ends); push(Math.max(1.4, Globe.flight(span > outD ? lean(allC0) : allC0, ends0).dur), q => back.at(q)); hold(0.8 * sp, ends);
     }
-    hold(Math.max(0, Math.min(10, +cfg.hold || 0)) + 0.4, cam);
+    hold(tail - owe, cam);
     cp = { u, sp, routes, segs, dur: Math.max(3, t), F, T }; ck = key; return cp;
   }
   function camAt(p, t) {

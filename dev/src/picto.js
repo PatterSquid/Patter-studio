@@ -11,9 +11,10 @@ const Picto = (() => {
     const u = Math.min(W, H) / 1080, tall = H > W, N = Math.round(cl(+cfg.total || 100, 1, 1000)), G = (Array.isArray(cfg.groups) ? cfg.groups : []).filter(g => g && typeof g === 'object').map(g => ({ col: E.COLOURS[g.colour] || '#f5821f', pct: cl(+g.pct || 0, 0, 100), label: g.label == null ? '' : String(g.label) }));
     let tot = 0; G.forEach(g => { g.pct = Math.min(g.pct, 100 - tot); tot += g.pct; g.n = Math.round(g.pct / 100 * N); });
     let used = G.reduce((a, g) => a + g.n, 0); while (used > N) { const g = G.reduce((a, b) => b.n > a.n ? b : a); g.n--; used--; }
-    const headH = H * (tall ? 0.13 : 0.17), legH = cfg.legend && G.some(g => g.n) ? H * (tall ? 0.16 : 0.15) : H * 0.04, pad = W * 0.05;
+    const headH = H * (tall ? 0.13 : 0.17), legH = cfg.legend && G.some(g => g.n) ? H * (tall ? 0.18 : 0.2) : H * 0.04, pad = W * 0.05;
     const aw = W - pad * 2, ah = H - headH - legH - pad * 0.5;
     let best = null; for (let cols = 1; cols <= N; cols++) { const rows = Math.ceil(N / cols), s = Math.min(aw / cols, ah / (rows * 1.16)); if (!best || s > best.s) best = { cols, rows, s }; }
+    { const s0 = best.s; for (let cols = 2; cols < N; cols++) if (N % cols === 0) { const rows = N / cols, s = Math.min(aw / cols, ah / (rows * 1.16)); if (s > s0 * 0.84 && (best.cols * best.rows !== N || s > best.s)) best = { cols, rows, s }; } }   // whole rows read as tens and twenties: a ragged last row does not
     const { cols, rows, s } = best, gw = cols * s, gh = rows * s * 1.16, ox = (W - gw) / 2 + s / 2, oy = headH + (ah - gh) / 2 + s * 0.6;
     const order = [...Array(N).keys()];
     if (cfg.order === 'random') { const r = E.rng(11); for (let i = N - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } }
@@ -54,12 +55,15 @@ const Picto = (() => {
     ctx.restore();
     // Legend (screen space)
     if (cfg.legend) {
-      const items = p.G.map((g, i) => ({ g, i })).filter(o => o.g.n > 0), fs = (p.tall ? 34 : 30) * u;
+      const items = p.G.map((g, i) => ({ g, i })).filter(o => o.g.n > 0), maxW = W - p.pad * 2;
       if (items.length) {
-        ctx.font = fd(fs); const ws = items.map(o => ctx.measureText(o.g.pct + '% ' + o.g.label.toUpperCase()).width + fs * 2.3);
-        const gap = fs * 0.6, rowsL = []; let cur = [], cw = 0, maxW = W - p.pad * 2;
-        items.forEach((o, k) => { if (cur.length && cw + ws[k] > maxW) { rowsL.push(cur); cur = []; cw = 0; } cur.push(k); cw += ws[k] + gap; }); if (cur.length) rowsL.push(cur);
-        const lineH = fs * 2.0, y0 = H - p.legH / 2 - (rowsL.length - 1) * lineH / 2;
+        /* The key is the answer, so it is as big as there is room for (it was 30 px on a 1080 frame): the largest lettering at
+           which every chip fits in one row, or in two when there are many */
+        let fs, ws, gap, rowsL; for (fs = (p.tall ? 52 : 56) * u; ; fs -= 2 * u) {
+          ctx.font = fd(fs); ws = items.map(o => ctx.measureText(o.g.pct + '% ' + o.g.label.toUpperCase()).width + fs * 2.3); gap = fs * 0.6; rowsL = []; let cur = [], cw = 0;
+          items.forEach((o, k) => { if (cur.length && cw + ws[k] > maxW) { rowsL.push(cur); cur = []; cw = 0; } cur.push(k); cw += ws[k] + gap; }); if (cur.length) rowsL.push(cur);
+          if (fs <= 28 * u || (rowsL.length * fs * 1.9 <= p.legH * 0.95 && ws.every(w => w <= maxW) && (rowsL.length === 1 || fs <= 42 * u))) break; }
+        const lineH = fs * 1.9, y0 = H - p.legH / 2 - (rowsL.length - 1) * lineH / 2;
         rowsL.forEach((r, ri) => {
           const tw = r.reduce((a, k) => a + ws[k] + gap, -gap); let x = (W - tw) / 2; const y = y0 + ri * lineH;
           r.forEach(k => { const o = items[k], w = ws[k], st = p.starts[o.i], xl = (t - st + 0.05) / 0.4, sp = xl > 0 ? ease.back(xl, 1.4) : 0;

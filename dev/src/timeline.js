@@ -11,7 +11,11 @@ const Timeline = (() => {
     const key = JSON.stringify(cfg) + look.format + (E.fontVersion || 0); if (key === ck) return cp;
     const u = Math.min(W, H) / 1080, vert = H > W, st = cfg.stops.filter(s => String(s[0]).trim() || String(s[1]).trim()), n = Math.max(2, st.length);
     while (st.length < 2) st.push(['', '']);
-    const s0 = vert ? H * 0.2 : W * 0.1, s1 = vert ? H * 0.9 : W * 0.9;
+    /* The line across (16:9) is as long as its cards need, not squeezed into one screen: the cards are big enough to read on a
+       phone, two cards on the same side never touch, and the camera rides along it. It pulls back at the end to a shot that
+       holds every card whole (they used to be cut off at both sides). Down the page (9:16) fits the screen as before. */
+    const cardWide = Math.min(500 * u, W * 0.3), need1 = cardWide * 0.56, need2 = cardWide + 36 * u;
+    const s0 = vert ? H * 0.2 : 0, s1 = vert ? H * 0.9 : Math.max((n - 1) * cardWide * 0.6, W * 0.62);
     let pos;
     const yrs = st.map(s => parseFloat(s[0]));
     if (cfg.spacing === 'year' && yrs.every(isFinite) && yrs.every((v, i) => i === 0 || v > yrs[i - 1])) {
@@ -19,6 +23,7 @@ const Timeline = (() => {
       const min = (s1 - s0) / (n - 1) * 0.55; for (let i = 1; i < n; i++) if (pos[i] - pos[i - 1] < min) pos[i] = pos[i - 1] + min;
       const k = (s1 - s0) / (pos[n - 1] - s0); pos = pos.map(p => s0 + (p - s0) * k);
     } else pos = st.map((s, i) => s0 + i / (n - 1) * (s1 - s0));
+    if (!vert) for (let i = 1; i < n; i++) pos[i] = Math.max(pos[i], pos[i - 1] + need1, i > 1 ? pos[i - 2] + need2 : 0);
     const [SEG, HOLD] = SPD[cfg.speed] || SPD.normal, START = E.tm(cfg, 'intro') ?? 1.0, T = [], Hs = [], Ss = []; let acc = START;
     // Each stop's bar: wait at the stop, then move on. A dragged bar longer than normal adds waiting; shorter speeds both up.
     st.forEach((s, i) => { const last = i === n - 1, base = last ? HOLD : SEG + HOLD, auto = base + Math.max(0, +s[2] || 0), L = E.tm(cfg, 'stop:' + cfg.stops.indexOf(s)) ?? auto, f = Math.min(1, L / base);
@@ -26,8 +31,9 @@ const Timeline = (() => {
     const endT = T[n - 1] + Hs[n - 1] + 0.2, pull = cfg.camera ? 1.3 : 0.2, dur = endT + pull + Math.max(0, Math.min(10, +cfg.hold || 0)) + 0.3;
     const line = vert ? W * 0.5 : H * 0.56;
     let gap2 = Infinity; for (let i = 0; i + 2 < n; i++) gap2 = Math.min(gap2, pos[i + 2] - pos[i]);
-    const cardW = vert ? W * 0.36 : Math.min(380 * u, Math.max(190 * u, (isFinite(gap2) ? gap2 : (s1 - s0) * 2) - 26 * u));
-    cp = { u, vert, st, n, pos, T, Hs, Ss, SEG, HOLD, START, endT, pull, dur, line, s0, s1, cardW, mk: E.COLOURS[cfg.markerColour] || '#f5821f', tag: E.COLOURS[cfg.tagColour] || '#e3302c' };
+    const cardW = vert ? W * 0.38 : cardWide, wl = pos[0] - cardW / 2 - 44 * u, wr = pos[n - 1] + cardW / 2 + 44 * u;
+    const zAll = Math.min(1.3, W / (wr - wl)), zIn = vert ? 1.08 : Math.max(zAll, 1.3);
+    cp = { wl, wr, zAll, zIn, fsY: (vert ? 52 : 62) * u, fsL: (vert ? 33 : 38) * u, u, vert, st, n, pos, T, Hs, Ss, SEG, HOLD, START, endT, pull, dur, line, s0, s1, cardW, mk: E.COLOURS[cfg.markerColour] || '#f5821f', tag: E.COLOURS[cfg.tagColour] || '#e3302c' };
     ck = key; return cp;
   }
   const duration = (cfg, look) => { const { W, H } = E.dims(look.format); return plan(cfg, look, W, H).dur; };
@@ -38,7 +44,7 @@ const Timeline = (() => {
      opens out from it, the year is stamped on, then the words come up line by line. */
   const glide = x => { x = cl(x, 0, 1); return x * x * x * (x * (x * 6 - 15) + 10); };
   function headPos(p, t) {
-    if (t < p.T[0]) return { s: p.s0 - 80 * p.u + 80 * p.u * glide((t - p.START + 0.6) / 0.6), i: -1 };
+    if (t < p.T[0]) return { s: p.pos[0] - (p.vert ? 80 : 150) * p.u * (1 - glide((t - p.START + 0.6) / 0.6)), i: -1 };
     for (let i = 0; i < p.n; i++) { if (i === p.n - 1 || t < p.T[i] + p.Hs[i]) return { s: p.pos[i], i }; const q = glide((t - p.T[i] - p.Hs[i]) / p.Ss[i]); if (q < 1) return { s: lerp(p.pos[i], p.pos[i + 1], q), i }; }
     return { s: p.pos[p.n - 1], i: p.n - 1 };
   }
@@ -50,23 +56,27 @@ const Timeline = (() => {
     const XY = (s, c = 0) => p.vert ? [p.line + c, s] : [s, p.line + c];
     let z = 1, fx = W / 2, fy = H / 2;
     if (cfg.camera) {
-      const zIn = p.vert ? 1.08 : 1.4, intro = ease.io3((t - 0.3) / 1.0);
+      const zIn = p.zIn, intro = ease.io3((t - 0.3) / 1.0);
       const cs = camS(p, t);
       if (p.vert) { const half = H / (2 * zIn), cy = cl(cs, half, H - half); fy = lerp(H / 2, lerp(H / 2, cy, intro), 1 - out); fx = W / 2; }
-      else { const half = W / (2 * zIn), cx = cl(cs + 60 * u, half, W - half); fx = lerp(W / 2, lerp(W / 2, cx, intro), 1 - out); fy = lerp(H / 2, lerp(H / 2, p.line - 20 * u, intro), 1 - out); }
-      z = lerp(1, lerp(1, zIn, intro), 1 - out);
-    } else z = 1 + 0.03 * ease.sine(t / p.dur);
-    ctx.save(); E.camera(ctx, W, H, fx, fy, z, t, u);
-    E.drawBg(ctx, C, look, W, H, (fx - W / 2) * -0.15, (fy - H / 2) * -0.15);
+      else { const half = W / (2 * zIn), mid = (p.wl + p.wr) / 2, cx = p.wr - p.wl <= half * 2 ? mid : cl(cs + 40 * u, p.wl + half, p.wr - half); fx = lerp(cx, mid, out); fy = p.line - 42 * u; }
+      // the zoom changes by proportion, so the pull back is one steady move; while it rides it leans in a touch on each stop
+      const wide = p.vert ? 1 : p.zAll, near = zIn * (1 + 0.022 * p.T.reduce((a, T0, i) => a + Math.sin(Math.PI * cl((t - T0 + 0.1) / (p.Hs[i] + p.Ss[i] + 0.2), 0, 1)) * (i < p.n - 1 || t < p.endT ? 1 : 0), 0));
+      z = Math.exp(lerp(lerp(Math.log(zIn * 0.94), Math.log(near), intro), Math.log(wide), out)) * (1 + 0.012 * ease.sine((t - p.endT) / Math.max(1, p.dur - p.endT)));
+      if (p.vert) z = lerp(1, lerp(1, zIn, intro), 1 - out);
+    } else { z = (p.vert ? 1 : p.zAll) * (1 + 0.02 * ease.sine(t / p.dur)); if (!p.vert) { fx = (p.wl + p.wr) / 2; fy = p.line - 42 * u; } }
+    // the paper behind moves and zooms less than the line does, which sets it back
+    ctx.save(); { const bz = 1 + Math.max(0, z / (p.vert ? 1 : p.zAll) - 1) * 0.22; ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(bz, bz); ctx.translate(-W / 2, -H / 2); E.drawBg(ctx, C, look, W, H, p.vert ? (fx - W / 2) * -0.15 : ((p.wl + p.wr) / 2 - fx) * 0.1, p.vert ? (fy - H / 2) * -0.15 : 0); ctx.restore(); }
+    E.camera(ctx, W, H, fx, fy, z, t, u);
     // Track
-    const a = p.s0 - 80 * u, b = p.s1 + 70 * u, hs = Math.max(a, h.s);
+    const a = p.pos[0] - (p.vert ? 80 : 150) * u, b = p.pos[p.n - 1] + (p.vert ? 70 : 190) * u, hs = Math.max(a, h.s);
     const seg = (from, to) => { const A = XY(from), B = XY(to); ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); };
     ctx.lineCap = 'round';
     ctx.save(); ctx.translate(7 * u, 7 * u); seg(a, hs); ctx.strokeStyle = C.shadow; ctx.lineWidth = 28 * u; ctx.stroke(); ctx.restore();
     seg(a, hs); ctx.strokeStyle = C.ink; ctx.lineWidth = 28 * u; ctx.stroke(); seg(a, hs); ctx.strokeStyle = C.paper; ctx.lineWidth = 15 * u; ctx.stroke();
     ctx.setLineDash([2 * u, 28 * u]); seg(hs + 24 * u, b); ctx.strokeStyle = look.transparent ? 'rgba(13,20,32,0.35)' : 'rgba(244,238,223,0.4)'; ctx.lineWidth = 9 * u; ctx.stroke(); ctx.setLineDash([]);
     // Cards
-    p.st.forEach((s, i) => { const q = (t - p.T[i]) / 0.9; if (q > 0) card(ctx, p, s, i, q, C, u, XY); });
+    p.st.forEach((s, i) => { const q = (t - p.T[i]) / 0.9; if (q > 0) card(ctx, p, s, i, q, C, u, XY, focus(p, i, t)); });
     // Markers
     p.st.forEach((s, i) => {
       const [x, y] = XY(p.pos[i]), k = spring((t - p.T[i] + 0.05) * 1.3, 6.5, 10), r = 22 * u; ctx.save(); ctx.translate(x, y);
@@ -81,8 +91,10 @@ const Timeline = (() => {
     ctx.restore();
     E.title(ctx, cfg.title, t, W, H, C, u); E.fadeIn(ctx, t, W, H, C, look);
   }
-  function card(ctx, p, s, i, q, C, u, XY) {
-    const side = i % 2 === 0 ? -1 : 1, gap = 46 * u, [x, y] = XY(p.pos[i]), fsY = 44 * u, fsL = 28 * u, cw = p.cardW, te = q * 0.9;   // te: seconds since the head got here
+  // the stop being talked about stands a little forward of the ones already passed; they all come level for the last shot
+  const focus = (p, i, t) => p.n < 3 ? 1 : 1 + 0.045 * (ease.io3((t - p.T[i]) / 0.4) - ease.io3((t - p.T[i] - p.Hs[i] - p.Ss[i] * 0.6) / 0.5)) - 0.05 * (i < p.n - 1 ? ease.io3((t - p.T[i] - p.Hs[i] - p.Ss[i] * 0.6) / 0.5) * (1 - ease.io3((t - p.endT) / 0.9)) : 0);
+  function card(ctx, p, s, i, q, C, u, XY, fk = 1) {
+    const side = i % 2 === 0 ? -1 : 1, gap = 50 * u, [x, y] = XY(p.pos[i]), fsY = p.fsY, fsL = p.fsL, cw = p.cardW, te = q * 0.9;   // te: seconds since the head got here
     ctx.font = fl(fsL); const lines = E.wrapText(ctx, String(s[1] || '').toUpperCase(), cw - 34 * u, 3), ch = fsY * 1.3 + 22 * u + lines.length * fsL * 1.18 + (lines.length ? 18 * u : 0);
     const stp = ease.out3(te / 0.2);
     // stem
@@ -94,7 +106,7 @@ const Timeline = (() => {
     let cx, top;
     if (p.vert) { cx = x + side * (gap + cw / 2); top = y - ch / 2; } else { cx = x; top = side < 0 ? y - gap - ch : y + gap; }
     const ax = p.vert ? x + side * gap : x, ay = p.vert ? y : y + side * gap;
-    ctx.save(); ctx.translate(ax, ay); ctx.rotate(side * (1.5 + 5 * turn) * Math.PI / 180); ctx.scale(p.vert ? open : wide, p.vert ? wide : open); ctx.translate(-ax, -ay);
+    ctx.save(); ctx.translate(ax, ay); ctx.rotate(side * (1.5 + 5 * turn) * Math.PI / 180); ctx.scale((p.vert ? open : wide) * fk, (p.vert ? wide : open) * fk); ctx.translate(-ax, -ay);
     E.panel(ctx, cx - cw / 2, top, cw, ch, C, u, { shadow: 9, grain: true });
     // the year is stamped on once the card is open, then the words come up a line at a time
     ctx.font = fd(fsY); const yt = String(s[0] || ''), yw = ctx.measureText(yt).width + 30 * u, ys = cl((te - 0.27) / 0.18, 0, 1);
